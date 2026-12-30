@@ -19,7 +19,6 @@ import {
 export interface CategoryFilter {
   id: string;
   label: string;
-  tagline: string;
   icon: LucideIcon;
   productTypes?: string[];
   cardTypes?: string[];
@@ -37,13 +36,11 @@ export const CATEGORY_FILTERS: CategoryFilter[] = [
   {
     id: ALL_CATEGORY_ID,
     label: "All Products",
-    tagline: "",
     icon: LayoutGrid,
   },
   {
     id: "conversation-starter-cards",
     label: "Conversation Starter Cards",
-    tagline: "Deeper connections",
     icon: MessagesSquare,
     baseTitles: ["Conversation Starter Cards"],
     cardTypes: [CardType.CONVERSATION_STARTER_CARDS],
@@ -51,7 +48,6 @@ export const CATEGORY_FILTERS: CategoryFilter[] = [
   {
     id: "conversation-story-cards",
     label: "Conversation Story Cards",
-    tagline: "Talk through stories",
     icon: BookText,
     baseTitles: ["Conversation Story Cards"],
     cardTypes: [CardType.CONVERSATION_STORY_CARDS],
@@ -59,7 +55,6 @@ export const CATEGORY_FILTERS: CategoryFilter[] = [
   {
     id: "story-reteller-cards",
     label: "Story Reteller Cards",
-    tagline: "Create & express",
     icon: Repeat2,
     baseTitles: ["Story Re-Teller Cards"],
     cardTypes: [CardType.STORY_RE_TELLER_CARD],
@@ -67,7 +62,6 @@ export const CATEGORY_FILTERS: CategoryFilter[] = [
   {
     id: "silent-stories",
     label: "Silent Stories",
-    tagline: "Real-life learning",
     icon: Layers,
     baseTitles: ["Silent Stories"],
     cardTypes: [CardType.SILENT_STORIES],
@@ -75,7 +69,6 @@ export const CATEGORY_FILTERS: CategoryFilter[] = [
   {
     id: "colouring-books",
     label: "Colouring Books",
-    tagline: "Creative activities",
     icon: Palette,
     baseTitles: ["Coloring Books"],
     productTypes: [ProductType.MENTOONS_COLORING_BOOKS],
@@ -83,14 +76,12 @@ export const CATEGORY_FILTERS: CategoryFilter[] = [
   {
     id: "pocket-series",
     label: "Pocket Series",
-    tagline: "Journals & reflections",
     icon: BookOpen,
     baseTitles: [POCKET_SERIES_LABEL],
   },
   {
     id: "number-series",
     label: "Number Series",
-    tagline: "Learn through numbers",
     icon: Hash,
     series: ["Number Series"],
   },
@@ -102,7 +93,6 @@ export const CATEGORY_FILTERS: CategoryFilter[] = [
 export const CARDS_GROUP: CategoryFilter = {
   id: CARDS_CATEGORY_ID,
   label: "Cards",
-  tagline: "",
   icon: MessagesSquare,
   groupIds: [
     "conversation-starter-cards",
@@ -228,11 +218,6 @@ const ShopByCategory = ({ selectedId, onSelect }: ShopByCategoryProps) => {
                 <span className="font-comic text-lg leading-none tracking-wide text-gray-900">
                   {category.label}
                 </span>
-                {category.tagline && (
-                  <span className="text-[11px] font-medium leading-tight text-gray-700">
-                    {category.tagline}
-                  </span>
-                )}
               </button>
             </li>
           );

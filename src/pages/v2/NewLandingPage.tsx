@@ -30,7 +30,7 @@ import axios from "axios";
 import { User } from "@/types";
 import EnquiryModal from "@/components/modals/EnquiryModal";
 import { ModalMessage, ProductType } from "@/utils/enum";
-// import ProductVideoShowCase from "@/components/Home/newVersion/productVideoShowcase";
+// import ProductVideoShowCase from "@/components/Home/newVersion/productVideoshowcase";
 import { getUserDetails } from "@/api";
 import { useAsyncEffect } from "@/hooks/shared/useAsyncEffect";
 
@@ -78,7 +78,7 @@ interface BannerSlide {
 
 const OUR_CORE_SLIDE = {
   id: 99,
-  img: "/assets/home/newPage/bg/banner/community banner.png",
+  img: "/assets/home/newPage/bg/banner/community banner.avif",
   tag: "Our Core",
   headline: "Discover Our Core",
   highlightWord: "Core",
@@ -108,7 +108,7 @@ const MENTOONS_MYTHOS_SLIDE = {
 const BRAND_VERTICAL_SLIDES: BannerSlide[] = [
   {
     id: "gen-z",
-    img: "https://images.openai.com/static-rsc-4/Qm5bs69d5MgqNV9oYTXyz7pSL9Jr0q1goyDOv8OeICh4VefVaWoD69yPx_c8LRGWZqffZCo2tYZlWsRxT-NjxJHfDKOUaGul-kIrL5ZZVPwL3eGc7_k18NbKLO_bjZAx3D0DUgE2ZxcH3gkqNpSFwRU1ofZZIiE0E69dHmLBURk?purpose=inline",
+    img: "/assets/home/newPage/bg/banner/gen-z.png",
     tag: "Mentoons Gen Z",
     emoji: "🎨",
     headline: "MENTOONS GEN Z",
@@ -125,7 +125,7 @@ const BRAND_VERTICAL_SLIDES: BannerSlide[] = [
   },
   {
     id: "parenting",
-    img: "https://images.openai.com/static-rsc-4/EMgHOlIhFO_-Wo5YvmPHKu_JYUi9aJkIoN78COWP2_fDlfxRtTegq4joh1ipaXWmhEYXAiPp3zoJeIAETs6eQ-wX9OSVGyUs5UrQ0oGTYIr_OjmztpEcNB_z1R9SY8Q-urJssqZIW6NQ0N7ApQD-ANnxN0p2_eG89RKrkbNvEuw?purpose=inline",
+    img: "/assets/home/newPage/bg/banner/parenting.png",
     tag: "Mentoons Parenting",
     emoji: "👨‍👩‍👧",
     headline: "MENTOONS PARENTING",
@@ -142,7 +142,7 @@ const BRAND_VERTICAL_SLIDES: BannerSlide[] = [
   },
   {
     id: "products",
-    img: "/assets/home/newPage/bg/banner/Products banner.png",
+    img: "/assets/home/newPage/bg/banner/Products banner.avif",
     tag: "Mentoons Products",
     emoji: "🧩",
     headline: "MENTOONS PRODUCTS",
@@ -694,32 +694,41 @@ const NewLandingPage = () => {
           .cm-reveal.cm-in, .cm-bob, .cm-star, .cm-slide-next, .cm-slide-prev { animation: none; }
         }
 
-        /* ===== Hero: fit the whole banner inside one screen (desktop) =====
-           230px  = navbar + top padding + slider controls + gaps.
-           If your navbar is taller/shorter, tweak these numbers only. */
+        /* ===== Hero: every slide fits the screen (desktop) ===== */
         @media (min-width: 1024px) {
           .cm-hero-stage {
-            height: calc(100vh - 230px);
-            height: calc(100svh - 230px);
-            min-height: 400px;
+            height: auto;
+            min-height: calc(100svh - 230px);
           }
-          .cm-hero-stage:has(.cm-brand-slide) { min-height: 0; height: auto; min-height: calc(100svh - 230px); }
           .cm-hero-kids {
             width: auto;
             max-width: 100%;
-            max-height: max(240px, calc(100vh - 390px));
             max-height: max(240px, calc(100svh - 390px));
           }
           .cm-hero-banner-img {
             width: auto;
             max-width: 100%;
-            max-height: max(240px, calc(100vh - 300px));
-            max-height: max(240px, calc(100svh - 300px));
+            max-height: max(220px, calc(100svh - 320px));
             object-fit: contain;
           }
-          /* heading always stays on ONE line: scales with the screen width */
           .cm-hero-title {
             font-size: clamp(2.25rem, 3.6vw, 4.5rem);
+          }
+          .cm-hero-stage .grid > .min-w-0 > * + * {
+            margin-top: clamp(0.4rem, 1.4svh, 1.25rem);
+          }
+          .cm-hero-stage h2.cm-title-sm:not(.cm-hero-title) {
+            font-size: clamp(1.25rem, 4svh, 2.25rem);
+          }
+          .cm-hero-stage h2.cm-title:not(.cm-title-sm):not(.cm-hero-title) {
+            font-size: clamp(2rem, 8svh, 4.5rem);
+          }
+          .cm-hero-stage .grid p.cm-narration {
+            font-size: clamp(1rem, 2.6svh, 1.5rem);
+          }
+          .cm-hero-stage .grid a .cm-btn {
+            font-size: clamp(1.1rem, 2.8svh, 1.5rem);
+            padding-block: 0.5rem;
           }
         }
 
@@ -740,8 +749,7 @@ const NewLandingPage = () => {
           text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
           transform: rotate(-4deg);
         }
-
-        .cm-page {
+                  .cm-page {
           background-color: #fff7e6;
           background-image: radial-gradient(rgba(249,115,22,0.18) 1.5px, transparent 2px);
           background-size: 16px 16px;
@@ -1023,7 +1031,7 @@ const NewLandingPage = () => {
             className="pointer-events-none absolute z-30 -top-6 -right-4 md:-right-12 lg:-right-28 w-32 sm:w-36 md:w-36 lg:w-40 xl:w-48 h-auto drop-shadow-[3px_3px_0_rgba(0,0,0,0.55)]"
           />
 
-          {/* cm-hero-stage = fixed height (desktop) so the banner + controls fit one screen */}
+          {/* cm-hero-stage fills at least one screen on desktop and grows if needed */}
           <div
             key={activeSlide}
             className={`cm-hero-stage relative z-0 flex flex-col justify-center ${
@@ -1069,7 +1077,7 @@ const NewLandingPage = () => {
                         className="-bottom-4 -right-4"
                       />
                       <img
-                        src="/assets/home/landing-mobile.png"
+                        src="/assets/home/landing-mobile.avif"
                         alt="Mentoons kids"
                         className={`cm-hero-kids relative w-full max-w-lg ${
                           MIRROR_KIDS
@@ -1082,17 +1090,52 @@ const NewLandingPage = () => {
 
                   {/* Paragraph + tags: RIGHT */}
                   <div className="space-y-6 max-w-2xl lg:order-2">
-                    <p
-                      className="cm-narration cm-text cm-reveal text-xl md:text-2xl"
-                      style={{
-                        animationDelay: "0.1s",
-                        transform: "rotate(1deg)",
-                      }}
+                    <div
+                      className="cm-narration cm-reveal space-y-2 !p-3 sm:!p-4"
+                      style={{ animationDelay: "0.1s" }}
                     >
-                      Discover how our services help families create a healthy
-                      balance between gadgets, social media and real-life
-                      relationships.
-                    </p>
+                      {[
+                        {
+                          title: "Community",
+                          description: "Workshops, festivals and clubs.",
+                          icon: FaUserFriends,
+                          color: "#fb923c",
+                        },
+                        {
+                          title: "Education",
+                          description:
+                            "Mentors, programs and institutional partnerships.",
+                          icon: FaChalkboardTeacher,
+                          color: "#4ade80",
+                        },
+                        {
+                          title: "Commerce",
+                          description:
+                            "Physical products, learning kits and digital experiences.",
+                          icon: FaBook,
+                          color: "#60a5fa",
+                        },
+                      ].map(({ title, description, icon: Icon, color }) => (
+                        <div
+                          key={title}
+                          className="group flex items-center gap-3 rounded-lg p-1 motion-safe:transition-transform motion-safe:hover:translate-x-1"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="cm-icon flex h-10 w-10 shrink-0 items-center justify-center text-lg text-black"
+                            style={{ backgroundColor: color }}
+                          >
+                            <Icon />
+                          </span>
+                          <p className="min-w-0 text-sm font-semibold leading-snug text-gray-800 sm:text-base">
+                            <strong className="cm-font mr-1 text-lg text-black sm:text-xl">
+                              {title}:
+                            </strong>{" "}
+                            {description}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
 
                     {/* Tags: plain labels, NO links */}
                     <div className="w-full flex justify-start items-center gap-3">

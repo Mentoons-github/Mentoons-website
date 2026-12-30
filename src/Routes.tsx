@@ -13,6 +13,9 @@ import BlockedPage from "./components/adda/auth/blockedPage.tsx";
 import { RootState } from "./redux/store";
 import { routes, NotFoundPage } from "./routes/index.tsx";
 import QuizPromptModal from "./components/common/introQuizModal.tsx";
+import BackgroundMusic from "./components/common/websiteMusic/BackgroundMusic.tsx";
+import { useLocation } from "react-router-dom";
+import FlyingSanta from "./components/common/santaClaus/santaAnimation.tsx";
 
 const Router = () => {
   const urlSearchParams = new URLSearchParams(window.location.search);
@@ -20,10 +23,18 @@ const Router = () => {
   const isNewUser =
     openModal === "true" || localStorage.getItem("Signed up") === "true";
   const [showPopup, setShowPopup] = useState<boolean>(isNewUser);
+  const { pathname } = useLocation();
 
   const hoverComicCard = useSelector(
     (store: RootState) => store.comics.currentHoverComic,
   );
+
+  const hideBackground =
+    pathname.startsWith("/admin") || pathname.startsWith("/employee");
+
+  // No Santa / snow on the chat pages
+  const isChatPage = pathname.startsWith("/chat");
+  const hideSeasonal = isChatPage;
 
   const handlePopup = (value: boolean) => {
     localStorage.removeItem("Signed up");
@@ -34,6 +45,7 @@ const Router = () => {
   return (
     <>
       <ScrollToTop />
+      {!hideBackground && !isChatPage && <BackgroundMusic />}
       <Suspense fallback={<Loader />}>
         <Routes>
           <Route path="/blocked" element={<BlockedPage />} />
@@ -79,6 +91,7 @@ const Router = () => {
       <GlobalAuthModal />
       <StatusModal />
       <QuizPromptModal />
+      {!hideSeasonal && <FlyingSanta />}
     </>
   );
 };

@@ -68,14 +68,7 @@ const AddaRouter = () => {
             </Suspense>
           }
         >
-          <Route
-            index
-            element={
-              <SubscriptionGuard>
-                <AddaHome />
-              </SubscriptionGuard>
-            }
-          />
+          <Route index element={<AddaHome />} />
           {/* <Route path="community" element={<AddaGroups />} /> */}
           <Route path="messages" element={<AddaMessages />} />
           <Route path="post/:postId" element={<PostDetails />} />

@@ -53,7 +53,11 @@ import AssessmentsPage from "@/pages/v3/assessment.tsx";
 import ProductPageV3 from "@/pages/v3/productPageV3.tsx";
 import RegisterWorkshopPage from "@/components/Workshop/WorkshopRegister.tsx";
 import WorkshopLearnPage from "@/components/Workshop/WorkshopLearn.tsx";
-import Workshopv2 from "@/pages/Workshopv2.tsx";
+// import Workshopv2 from "@/pages/Workshopv2.tsx";
+import BookSlot from "@/pages/v3/workshopBooking.tsx";
+import WorkshopWeeks from "@/pages/v3/workshopWeeks.tsx";
+import WorkshopPaymentStatus from "@/components/Workshop/workshopPaymentStatus.tsx";
+import WorkshopAccessGuard from "@/components/Workshop/workshopAccessGuard.tsx";
 // import ProductPageV3 from "@/pages/v3/productPageV3.tsx";
 
 const Cart = lazy(() => import("../pages/Cart"));
@@ -71,6 +75,9 @@ const PuzzleContent = lazy(
   () => import("../pages/v2/puzzle/puzzleContent.tsx"),
 );
 const WordCrossPuzzle = lazy(() => import("../pages/v2/puzzle/wordCross.tsx"));
+const WorkshopLearningPage = lazy(
+  () => import("@/pages/v3/workshopLearningPage.tsx"),
+);
 
 export const routes = [
   {
@@ -168,7 +175,18 @@ export const routes = [
   // { path: "/new-assessment", element: <AssessmentsPage /> },
   { path: "/workshop-register", element: <RegisterWorkshopPage /> },
   { path: "/workshop-learn", element: <WorkshopLearnPage /> },
-  { path: "/workshopv2", element: <Workshopv2 /> },
+  // { path: "/workshopv2", element: <Workshopv2 /> },
+  { path: "/workshop-book-slot", element: <BookSlot /> },
+  { path: "/workshop-weeks", element: <WorkshopWeeks /> },
+  { path: "/workshop-payment-status", element: <WorkshopPaymentStatus /> },
+  {
+    path: "/workshop-learn/:workshop",
+    element: (
+      <WorkshopAccessGuard>
+        <WorkshopLearningPage />
+      </WorkshopAccessGuard>
+    ),
+  },
 ];
 
 export const NotFoundPage = NotFound;

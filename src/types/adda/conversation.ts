@@ -8,6 +8,7 @@ export interface Friend {
 }
 
 export interface Message {
+  _id?: string;
   conversationId: string;
   message: string;
   senderId?: string;
@@ -17,7 +18,7 @@ export interface Message {
   fileName?: string;
   isRead: boolean;
   isDelivered: boolean;
-  isForwarded?:boolean
+  isForwarded?: boolean;
 }
 
 export interface Conversations {

@@ -14,7 +14,7 @@ axiosInstance.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
     try {
       const token = await getTokenFn?.();
-      console.log("token :", token);
+
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
       }

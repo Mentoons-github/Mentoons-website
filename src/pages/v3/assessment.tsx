@@ -1090,7 +1090,7 @@ const AssessmentPage = ({
           <div className="relative z-10 flex w-full flex-1 items-center justify-center">
             <div style={bannerImageCardStyle}>
               <img
-                src="/assets/v3/assessment/assessment.png"
+                src="/assets/v3/assessment/assessment.avif"
                 alt="banner-img"
                 style={bannerImageStyle}
               />

@@ -1245,22 +1245,27 @@ export const COMMON_NAV: NavLink[] = [
       {
         id: "WK_01",
         label: "Instant Katha",
-        url: "/workshop",
+        url: "/mentoons-workshops?workshop=Instant%20Katha",
       },
       {
         id: "WK_02",
         label: "Hasyaras",
-        url: "/workshop",
+        url: "/mentoons-workshops?workshop=Hasyaras",
       },
       {
         id: "WK_03",
         label: "KalaKriti",
-        url: "/workshop",
+        url: "/mentoons-workshops?workshop=Kalakriti",
       },
       {
         id: "WK_04",
         label: "Swar",
-        url: "/workshop",
+        url: "/mentoons-workshops?workshop=Swar",
+      },
+      {
+        id: "WK_05",
+        label: "Comic Making",
+        url: "/mentoons-workshops?workshop=Comic%20Making",
       },
     ],
   },
@@ -1291,12 +1296,12 @@ export const COMMON_NAV: NavLink[] = [
     url: "/bookings",
   },
 
-  // {
-  //   id: "NL_11",
-  //   label: "Browse Plans",
-  //   // icon: FaCreditCard,
-  //   url: "/mentoons#subscription",
-  // },
+  {
+    id: "NL_11",
+    label: "Adda",
+    // icon: FaCreditCard,
+    url: "/adda",
+  },
   // {
   //   id: "NL_08",
   //   label: "Profile",

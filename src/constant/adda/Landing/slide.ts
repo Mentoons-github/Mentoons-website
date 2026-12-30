@@ -62,7 +62,7 @@ export const SLIDES: Slide[] = [
   // },
   {
     id: 3,
-    img: "/assets/home/newPage/bg/banner/Products banner.png",
+    img: "/assets/home/newPage/bg/banner/Products banner.avif",
     tag: "🛍️ PRODUCTS",
     headline: "Products",
     highlightWord: "Products",
@@ -110,7 +110,7 @@ export const SLIDES: Slide[] = [
   },
   {
     id: 4,
-    img: "/assets/home/newPage/bg/banner/podcast banner.png",
+    img: "/assets/home/newPage/bg/banner/podcast banner.avif",
     tag: "🎧 PODCASTS",
     headline: "Podcasts",
     highlightWord: "Podcasts",
@@ -142,7 +142,7 @@ export const SLIDES: Slide[] = [
   },
   {
     id: 5,
-    img: "/assets/home/newPage/bg/banner/comic banner.png",
+    img: "/assets/home/newPage/bg/banner/comic banner.avif",
     tag: "📚 COMICS",
     headline: "Comics",
     highlightWord: "Comics",
@@ -169,7 +169,7 @@ export const SLIDES: Slide[] = [
   },
   {
     id: 6,
-    img: "/assets/home/newPage/bg/banner/Games banner.png",
+    img: "/assets/home/newPage/bg/banner/Games banner.avif",
     tag: "🎮 GAMES",
     headline: "Games",
     highlightWord: "Games",
@@ -216,7 +216,7 @@ export const SLIDES: Slide[] = [
   },
   {
     id: 7,
-    img: "/assets/home/newPage/bg/banner/Quiz banner.png",
+    img: "/assets/home/newPage/bg/banner/Quiz banner.avif",
     tag: "❓ QUIZ",
     headline: "Quiz",
     highlightWord: "Quiz",

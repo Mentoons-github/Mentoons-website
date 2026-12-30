@@ -16,6 +16,10 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import ProductScrollNav from "@/components/Home/productScrollNav";
 import { gsap } from "gsap";
 
+// Each desktop column: full height of the row, with its own hidden scrollbar.
+const COLUMN_SCROLL =
+  "lg:h-full lg:overflow-y-auto lg:overscroll-y-auto lg:pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+
 const AddaLayout = () => {
   const { isSignedIn, getToken } = useAuth();
   const navigate = useNavigate();
@@ -26,6 +30,7 @@ const AddaLayout = () => {
   const leftSidebarRef = useRef<HTMLDivElement>(null);
   const rightSidebarRef = useRef<HTMLDivElement>(null);
   const mainContentRef = useRef<HTMLDivElement>(null);
+  const mainScrollRef = useRef<HTMLDivElement>(null);
   const topNavRef = useRef<HTMLDivElement>(null);
   const userStatusRef = useRef<HTMLDivElement>(null);
   const bottomNavRef = useRef<HTMLDivElement>(null);
@@ -138,6 +143,9 @@ const AddaLayout = () => {
   }, [isHomeRoute]);
 
   useEffect(() => {
+    // A new page should start at the top of the center column.
+    mainScrollRef.current?.scrollTo({ top: 0 });
+
     if (mainContentRef.current) {
       gsap.fromTo(
         mainContentRef.current,
@@ -191,9 +199,13 @@ const AddaLayout = () => {
             <UserStatus />
           </div>
 
-          <div className="flex flex-col lg:flex-row md:gap-6 lg:gap-8 px-2 md:px-4 lg:px-0">
-            <div ref={leftSidebarRef} className="hidden lg:block lg:w-1/4">
-              <div className="sticky top-20 h-[calc(100vh-5rem)] overflow-y-auto scrollbar-hide space-y-6 pr-2">
+          {/* 64px = navbar height. Change both values to match yours. */}
+          <div className="flex flex-col lg:flex-row md:gap-6 lg:gap-8 px-2 md:px-4 lg:px-0 lg:sticky lg:top-16 lg:h-[calc(100dvh-64px)]">
+            <div
+              ref={leftSidebarRef}
+              className={`hidden lg:block lg:w-1/4 ${COLUMN_SCROLL}`}
+            >
+              <div className="space-y-6 pr-2">
                 <WhatWeOffer onActionButtonClick={handleActionButtonClick} />
                 <AboutMentoons />
               </div>
@@ -201,7 +213,7 @@ const AddaLayout = () => {
 
             <div
               ref={mainContentRef}
-              className="flex-1 lg:max-w-[50%] min-w-0 relative"
+              className="flex-1 lg:max-w-[50%] lg:h-full min-w-0 relative"
             >
               {!isHomeRoute && (
                 <button
@@ -226,13 +238,18 @@ const AddaLayout = () => {
                   </svg>
                 </button>
               )}
-              <div className="pt-2" onClick={(e) => e.stopPropagation()}>
-                <Outlet />
+              <div ref={mainScrollRef} className={COLUMN_SCROLL}>
+                <div className="pt-2" onClick={(e) => e.stopPropagation()}>
+                  <Outlet />
+                </div>
               </div>
             </div>
 
-            <div ref={rightSidebarRef} className="hidden md:block lg:w-1/4 ">
-              <div className="sticky top-20 h-[calc(100vh-5rem)] overflow-y-auto scrollbar-hide space-y-6 pr-2">
+            <div
+              ref={rightSidebarRef}
+              className={`hidden md:block lg:w-1/4 ${COLUMN_SCROLL}`}
+            >
+              <div className="space-y-6 pr-2">
                 {isSignedIn && (
                   <div className="bg-white rounded-xl border border-orange-200 p-4 shadow-sm">
                     <FriendRequest />

@@ -21,7 +21,7 @@ import {
   X,
 } from "lucide-react";
 
-const DEBUG_ALWAYS_SHOW = true;
+const DEBUG_ALWAYS_SHOW = false;
 
 const HIDDEN_PATHS = [
   "/sign-in",

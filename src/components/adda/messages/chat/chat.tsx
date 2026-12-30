@@ -2,12 +2,11 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   BsDownload,
   BsX,
-  // BsPlay,
-  // BsPause,
-  // BsTrash,
-  // BsCheck,
   BsThreeDotsVertical,
   BsFileEarmarkText,
+  BsCameraVideo,
+  BsImage,
+  BsCheckLg,
 } from "react-icons/bs";
 import { AnimatePresence, motion } from "framer-motion";
 import ChatFooter from "./chatFooter";
@@ -31,11 +30,14 @@ import {
   updateLastMessage,
   resetUnreadCount,
   incrementUnreadCount,
+  clearConversation,
+  setActiveConversation,
 } from "@/redux/adda/conversationSlice";
 import { getDateLabel } from "@/utils/formateDate";
 import { SkeletonLoader } from "./skelton";
 import { BiCheck, BiCheckDouble } from "react-icons/bi";
 import { useNavigate } from "react-router-dom";
+import { useVideoCall } from "@/context/videoCallProvider";
 
 export interface ChatUser {
   id: number;
@@ -61,6 +63,90 @@ interface GroupedMessages {
   [key: string]: Message[];
 }
 
+// Small original line drawings: bubble, star, heart, camera, note, plane, cup
+const DOODLE = `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" fill="none" stroke="#b9ac97" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.55">
+    <path d="M16 18h30v20H28l-8 7v-7h-4z"/>
+    <path d="M92 12l4 9 10 1-8 7 3 10-9-6-9 6 3-10-8-7 10-1z"/>
+    <path d="M162 46c-22-14-12-30 0-19 12-11 22 5 0 19z"/>
+    <path d="M22 88h9l4-6h12l4 6h9v26H22z"/><circle cx="41" cy="100" r="7"/>
+    <path d="M108 104V74l18-4v30"/><circle cx="102" cy="104" r="6"/><circle cx="120" cy="100" r="6"/>
+    <path d="M152 96l36-16-12 36-8-13zM168 103l20-23"/>
+    <path d="M30 148h26v14a13 13 0 0 1-26 0zM56 152h5a6 6 0 0 1 0 12h-6M38 140v-7M48 140v-7"/>
+    <circle cx="110" cy="160" r="15"/><path d="M103 164q7 7 14 0M105 155h.1M115 155h.1"/>
+    <path d="M158 150l22 22M180 150l-22 22"/>
+    <circle cx="70" cy="62" r="3"/><circle cx="140" cy="138" r="3"/><circle cx="78" cy="128" r="2"/>
+  </svg>`,
+)}")`;
+
+// Wallpapers are drawn in code: no image files and nothing to license
+const WALLPAPERS: {
+  id: string;
+  name: string;
+  style: React.CSSProperties;
+}[] = [
+  {
+    id: "plain",
+    name: "Default",
+    style: {
+      backgroundColor: "#efeae2",
+      backgroundImage: DOODLE,
+      backgroundSize: "200px 200px",
+    },
+  },
+  {
+    id: "dots",
+    name: "Dots",
+    style: {
+      backgroundColor: "#eef2ff",
+      backgroundImage: "radial-gradient(#a5b4fc 1.5px, transparent 1.5px)",
+      backgroundSize: "20px 20px",
+    },
+  },
+  {
+    id: "sunset",
+    name: "Sunset",
+    style: {
+      backgroundImage: "linear-gradient(160deg, #fde68a, #fca5a5, #c4b5fd)",
+    },
+  },
+  {
+    id: "ocean",
+    name: "Ocean",
+    style: {
+      backgroundImage: "linear-gradient(160deg, #a5f3fc, #60a5fa, #4338ca)",
+    },
+  },
+  {
+    id: "forest",
+    name: "Forest",
+    style: {
+      backgroundImage: "linear-gradient(160deg, #d9f99d, #34d399, #065f46)",
+    },
+  },
+  {
+    id: "night",
+    name: "Night sky",
+    style: {
+      backgroundColor: "#0f172a",
+      backgroundImage:
+        "radial-gradient(#e2e8f0 1px, transparent 1px), radial-gradient(#64748b 1px, transparent 1px)",
+      backgroundSize: "70px 70px, 37px 37px",
+      backgroundPosition: "0 0, 19px 23px",
+    },
+  },
+];
+
+const WALLPAPER_KEY = "chat-wallpaper";
+
+const getSavedWallpaper = () => {
+  try {
+    return localStorage.getItem(WALLPAPER_KEY) || "plain";
+  } catch {
+    return "plain";
+  }
+};
+
 const Chat: React.FC<ChatProps> = ({
   selectedUser,
   openForward,
@@ -73,17 +159,13 @@ const Chat: React.FC<ChatProps> = ({
   const fileUpload = useSelector((state: RootState) => state.fileUpload);
 
   const [enlargedImage, setEnlargedImage] = useState<string | null>(null);
-  // const [isPlayingPreview, setIsPlayingPreview] = useState(false);
-  // const [previewAudio, setPreviewAudio] = useState<HTMLAudioElement | null>(
-  //   null
-  // );
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [typing, setTyping] = useState(false);
   const [otherUserTyping, setOtherUserTyping] = useState(false);
-  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [message, setMessage] = useState<string>("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [selectedFileURL, setSelectedFileURL] = useState<string | null>(null);
@@ -92,85 +174,125 @@ const Chat: React.FC<ChatProps> = ({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const buttonRef = useRef(null);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
-  // NEW: State for ShareUserModal
-  // const [isShareModalOpen, setIsShareModalOpen] = useState(false);
-  // const [messageToForward, setMessageToForward] = useState<Message | null>(
-  //   null
-  // );
+  const [wallpaperId, setWallpaperId] = useState(getSavedWallpaper);
+  const [isWallpaperOpen, setIsWallpaperOpen] = useState(false);
+
+  const wallpaper =
+    WALLPAPERS.find((w) => w.id === wallpaperId) || WALLPAPERS[0];
+
+  const chooseWallpaper = (id: string) => {
+    setWallpaperId(id);
+    setIsWallpaperOpen(false);
+    try {
+      localStorage.setItem(WALLPAPER_KEY, id);
+    } catch (err) {
+      console.warn("Could not save wallpaper:", err);
+    }
+  };
 
   const { socket, mongoUserId } = useSocket();
+  const { startCall } = useVideoCall();
 
+  // 1. Reset everything that belongs to the previous chat
   useEffect(() => {
+    dispatch(clearConversation());
+    setCurrentConversation("");
+    setUser(null);
+    setError(null);
+    setMessage("");
+    setSelectedFile(null);
+    setSelectedFileURL(null);
+    setOtherUserTyping(false);
+    setTyping(false);
+    setEnlargedImage(null);
+    setIsWallpaperOpen(false);
+    setIsLoading(true);
+  }, [selectedUser, dispatch]);
+
+  // 2. Load the conversation for the selected user
+  useEffect(() => {
+    let cancelled = false;
+
     const fetchConversationData = async () => {
       const token = await getToken();
-      if (!token || !selectedUser) return;
+      if (!token || !selectedUser || cancelled) return;
 
       const result = await dispatch(
         fetchConversationId({ selectedUserId: selectedUser, token }),
       );
+      if (cancelled) return;
 
       if (fetchConversationId.fulfilled.match(result)) {
         const conversationId = result.payload.conversationId;
         setCurrentConversation(conversationId);
-
+        dispatch(setActiveConversation(conversationId));
         dispatch(fetchConversation({ conversationId, token }));
+
         if (socket) {
           socket.emit("mark_as_read", { conversationId });
         }
-        dispatch(
-          resetUnreadCount({
-            conversationId: conversationId,
-            userId: mongoUserId,
-          }),
-        );
+        dispatch(resetUnreadCount({ conversationId, userId: mongoUserId }));
       }
     };
 
     fetchConversationData();
-  }, [dispatch, getToken, selectedUser, socket]);
+    return () => {
+      cancelled = true;
+    };
+  }, [dispatch, getToken, selectedUser, socket, mongoUserId]);
 
-  const fetchUserData = async () => {
-    try {
-      setIsLoading(true);
-      const token = await getToken();
-      if (!token) {
-        throw new Error("No token found");
-      }
-      const response = await axiosInstance.get(`/user/friend/${selectedUser}`, {
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      setUser(response.data.data.user);
-    } catch (err) {
-      console.error("Error fetching user:", err);
-      setError(err instanceof Error ? err.message : "Failed to load user data");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const fetchCurrentUser = async () => {
-    try {
-      const token = await getToken();
-      if (!token) {
-        throw new Error("No token found");
-      }
-      const response = await axiosInstance.get(`/user/user`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setCurrentUser(response.data.data);
-    } catch (err) {
-      console.error("Error fetching user:", err);
-      setError(err instanceof Error ? err.message : "Failed to load user data");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
+  // 3. Load the user you are chatting with (re-runs on every chat switch)
   useEffect(() => {
+    let cancelled = false;
+
+    const fetchUserData = async () => {
+      try {
+        setIsLoading(true);
+        const token = await getToken();
+        if (!token) throw new Error("No token found");
+
+        const response = await axiosInstance.get(
+          `/user/friend/${selectedUser}`,
+          {
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+          },
+        );
+        if (!cancelled) setUser(response.data.data.user);
+      } catch (err) {
+        console.error("Error fetching user:", err);
+        if (!cancelled) {
+          setError(
+            err instanceof Error ? err.message : "Failed to load user data",
+          );
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+
     fetchUserData();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedUser, getToken]);
+
+  // 4. Load the logged-in user (once)
+  useEffect(() => {
+    const fetchCurrentUser = async () => {
+      try {
+        const token = await getToken();
+        if (!token) throw new Error("No token found");
+        const response = await axiosInstance.get(`/user/user`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setCurrentUser(response.data.data);
+      } catch (err) {
+        console.error("Error fetching current user:", err);
+      }
+    };
     fetchCurrentUser();
   }, []);
 
@@ -284,60 +406,11 @@ const Chat: React.FC<ChatProps> = ({
     setSelectedFileURL(URL.createObjectURL(file));
   };
 
-  // const handleShareMessage = (selectedUserIds: string[], message: Message) => {
-  //   if (!socket || !message) return;
-
-  //   selectedUserIds.forEach((receiverId) => {
-  //     socket.emit("send_message", {
-  //       receiverId,
-  //       message: message.message,
-  //       fileType: message.fileType || "text",
-  //       fileName: message.fileName,
-  //     });
-  //   });
-
-  //   console.log(
-  //     `Forwarded message to users: ${selectedUserIds.join(", ")}, Message: ${
-  //       message.message
-  //     }, Type: ${message.fileType}`
-  //   );
-  // };
-
-  // const togglePreview = () => {
-  //   if (!recordedAudio) return;
-
-  //   if (isPlayingPreview) {
-  //     previewAudio?.pause();
-  //     setIsPlayingPreview(false);
-  //   } else {
-  //     const audio = new Audio(recordedAudio);
-  //     audio.onended = () => setIsPlayingPreview(false);
-  //     audio.play();
-  //     setPreviewAudio(audio);
-  //     setIsPlayingPreview(true);
-  //   }
-  // };
-
-  // const sendRecordedAudio = () => {
-  //   if (recordedAudio && socket && user) {
-  //     socket.emit("send_message", {
-  //       receiverId: selectedUser,
-  //       fileType: "audio",
-  //       message: recordedAudio,
-  //       fileName: `audio_${Date.now()}.webm`,
-  //     });
-
-  //     setRecordedAudio(null);
-  //     setIsRecording(false);
-  //   }
-  // };
-
   useEffect(() => {
     if (!socket) return;
 
     socket.on("typing", ({ userId }: { userId: string }) => {
       if (userId === selectedUser) {
-        console.log("user is typing");
         setOtherUserTyping(true);
       }
     });
@@ -356,17 +429,13 @@ const Chat: React.FC<ChatProps> = ({
 
   const handleMessageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setMessage(e.target.value);
-    console.log("message typing");
 
     if (!socket || !user) return;
-
-    console.log("typing :", typing);
 
     if (!typing) {
       socket.emit("typing", {
         receiverId: selectedUser,
       });
-      console.log("user is typing");
       setTyping(true);
     }
 
@@ -378,19 +447,9 @@ const Chat: React.FC<ChatProps> = ({
       socket.emit("stopped_typing", {
         receiverId: selectedUser,
       });
-      console.log("user stopped typing");
       setTyping(false);
     }, 1000);
   };
-
-  // const discardRecording = () => {
-  //   if (previewAudio) {
-  //     previewAudio.pause();
-  //     setIsPlayingPreview(false);
-  //   }
-  //   setRecordedAudio(null);
-  //   setIsRecording(false);
-  // };
 
   const downloadFile = async (url: string, fileName: string) => {
     try {
@@ -409,10 +468,6 @@ const Chat: React.FC<ChatProps> = ({
     }
   };
 
-  if (error) {
-    console.log(error, "error from profile");
-  }
-
   const handleSendFile = async () => {
     if (!selectedFile || !socket || !user) return;
 
@@ -422,11 +477,11 @@ const Chat: React.FC<ChatProps> = ({
 
     if (uploadFile.fulfilled.match(resultAction)) {
       const uploadedUrl = resultAction.payload.data.fileDetails?.url;
-      console.log(resultAction.payload.data.fileDetails?.url, "urllllll");
 
       let fileType: "image" | "audio" | "video" | "file" = "file";
       if (selectedFile.type.startsWith("image/")) fileType = "image";
       else if (selectedFile.type.startsWith("audio/")) fileType = "audio";
+      else if (selectedFile.type.startsWith("video/")) fileType = "video";
 
       sendFileMessage(
         socket,
@@ -446,16 +501,19 @@ const Chat: React.FC<ChatProps> = ({
   const groupedMessages = useMemo(() => {
     const groups: GroupedMessages = {};
 
-    conversationMessages.forEach((msg) => {
-      const label = getDateLabel(msg.createdAt);
-      if (!groups[label]) {
-        groups[label] = [];
-      }
-      groups[label].push(msg);
-    });
+    conversationMessages
+      .filter(
+        (msg) =>
+          !currentConversation || msg.conversationId === currentConversation,
+      )
+      .forEach((msg) => {
+        const label = getDateLabel(msg.createdAt);
+        if (!groups[label]) groups[label] = [];
+        groups[label].push(msg);
+      });
 
     return groups;
-  }, [conversationMessages]);
+  }, [conversationMessages, currentConversation]);
 
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -463,6 +521,7 @@ const Chat: React.FC<ChatProps> = ({
     }, 0);
     return () => clearTimeout(timeout);
   }, [groupedMessages]);
+
   const currentUserBlocked = currentUser?.blockedUsers?.includes(
     user?._id as string,
   ) as boolean;
@@ -532,6 +591,60 @@ const Chat: React.FC<ChatProps> = ({
                 </div>
               </div>
               <div className="flex items-center gap-4 relative px-2">
+                {!currentUserBlocked && !chattingUserBlocked && (
+                  <button
+                    type="button"
+                    aria-label="Video call"
+                    title="Video call"
+                    onClick={() =>
+                      startCall({
+                        _id: selectedUser,
+                        name: user?.name,
+                        picture: user?.picture,
+                      })
+                    }
+                  >
+                    <BsCameraVideo className="text-2xl text-gray-500 hover:text-indigo-500 transition-colors" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label="Change wallpaper"
+                  aria-expanded={isWallpaperOpen}
+                  title="Change wallpaper"
+                  onClick={() => setIsWallpaperOpen((open) => !open)}
+                >
+                  <BsImage className="text-xl text-gray-500 hover:text-indigo-500 transition-colors" />
+                </button>
+                {isWallpaperOpen && (
+                  <div className="absolute right-2 top-full mt-3 z-30 w-64 grid grid-cols-3 gap-3 rounded-xl border border-gray-200 bg-white p-3 shadow-xl">
+                    {WALLPAPERS.map((w) => (
+                      <button
+                        key={w.id}
+                        type="button"
+                        onClick={() => chooseWallpaper(w.id)}
+                        aria-pressed={w.id === wallpaper.id}
+                        className="flex flex-col items-center gap-1"
+                      >
+                        <span
+                          style={w.style}
+                          className={`flex h-16 w-full items-center justify-center rounded-lg border-2 ${
+                            w.id === wallpaper.id
+                              ? "border-indigo-500"
+                              : "border-gray-200"
+                          }`}
+                        >
+                          {w.id === wallpaper.id && (
+                            <span className="rounded-full bg-indigo-500 p-1 text-white">
+                              <BsCheckLg size={12} />
+                            </span>
+                          )}
+                        </span>
+                        <span className="text-xs text-gray-600">{w.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <BsThreeDotsVertical
                   className="text-xl cursor-pointer text-gray-500 hover:text-indigo-500 transition-colors"
                   onClick={() => setIsModalOpen(true)}
@@ -548,7 +661,11 @@ const Chat: React.FC<ChatProps> = ({
                 />
               </div>
             </div>
-            <div className="flex-1 overflow-y-auto px-2 py-4 space-y-4 bg-[url('/assets/adda/chat/background/d393ffb1117aaf22c62eaf8cf1f09587a6148e88.png')] bg-contain bg-no-repeat bg-center bg-gray-900 bg-opacity-25">
+            <div
+              style={wallpaper.style}
+              onClick={() => setIsWallpaperOpen(false)}
+              className="flex-1 overflow-y-auto px-2 py-4 space-y-4"
+            >
               {Object.entries(groupedMessages).map(([dateLabel, messages]) => (
                 <div key={dateLabel}>
                   <div className="flex justify-center my-6">
@@ -559,7 +676,7 @@ const Chat: React.FC<ChatProps> = ({
 
                   {messages.map((msg, index) => (
                     <motion.div
-                      key={index}
+                      key={msg._id ?? index}
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.3 }}
@@ -696,51 +813,7 @@ const Chat: React.FC<ChatProps> = ({
               <div ref={messagesEndRef} />
               {otherUserTyping && <MorphingBubbleIndicator />}
             </div>
-            {/* <AnimatePresence>
-              {recordedAudio && !isRecording && (
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 10 }}
-                  className="flex items-center gap-3 py-3 px-4 bg-blue-50 border border-blue-200 rounded-lg mx-2 mb-2"
-                >
-                  <button
-                    onClick={togglePreview}
-                    className="p-2 bg-blue-500 text-white rounded-full hover:bg-blue-600 transition-colors"
-                  >
-                    {isPlayingPreview ? (
-                      <BsPause size={14} />
-                    ) : (
-                      <BsPlay size={14} />
-                    )}
-                  </button>
-                  <div className="flex-1">
-                    <div className="text-sm text-blue-700 font-medium">
-                      Audio Preview
-                    </div>
-                    <div className="text-xs text-blue-600">
-                      Tap play to listen before sending
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={discardRecording}
-                      className="p-2 text-red-500 hover:bg-red-100 rounded-full transition-all"
-                      title="Discard recording"
-                    >
-                      <BsTrash size={14} />
-                    </button>
-                    <button
-                      onClick={sendRecordedAudio}
-                      className="p-2 bg-green-500 text-white rounded-full hover:bg-green-600 transition-colors"
-                      title="Send recording"
-                    >
-                      <BsCheck size={16} />
-                    </button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence> */}
+
             <FilePreview
               selectedFile={selectedFile}
               selectedFileURL={selectedFileURL}
@@ -762,18 +835,6 @@ const Chat: React.FC<ChatProps> = ({
               currentUserBlocked={currentUserBlocked}
               chattingUserBlocked={chattingUserBlocked}
             />
-
-            {/* {isShareModalOpen && messageToForward && (
-              <ShareUserModal
-                onClose={() => {
-                  setIsShareModalOpen(false);
-                  setMessageToForward(null);
-                }}
-                messageToForward={messageToForward}
-                onShare={handleShareMessage}
-                allowMultiSelect={true}
-              />
-            )} */}
 
             <AnimatePresence>
               {enlargedImage && (

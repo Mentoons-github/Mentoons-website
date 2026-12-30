@@ -72,8 +72,6 @@ import { Cell, Clue } from "./puzzle/crossWord";
 import {
   WorkshopFormValues,
   AgeGroupDetails,
-  Benefit,
-  WhyChooseUs,
   WorkshopCategory,
 } from "./workshop";
 
@@ -144,8 +142,6 @@ export type {
   Clue,
   WorkshopFormValues,
   AgeGroupDetails,
-  Benefit,
-  WhyChooseUs,
   PollOption,
   Group,
   GroupState,

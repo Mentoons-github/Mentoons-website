@@ -54,8 +54,11 @@ const HALFTONE_BG = {
   backgroundSize: "16px 16px",
 };
 
+const RECENTLY_VIEWED_KEY = "mentoons:recently-viewed";
+
 const ProductDetails = () => {
   const { productId } = useParams();
+  const [recentlyViewed, setRecentlyViewed] = useState<ProductBase[]>([]);
   const [quantity, setQuantity] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [expandedIndex, setExpandedIndex] = useState<number>(0);
@@ -129,6 +132,37 @@ const ProductDetails = () => {
       cancelled = true;
     };
   }, [dispatch, productId]);
+
+  useEffect(() => {
+    if (!product || product._id !== productId) return;
+
+    try {
+      const stored: unknown = JSON.parse(
+        localStorage.getItem(RECENTLY_VIEWED_KEY) || "[]",
+      );
+      const history: ProductBase[] = Array.isArray(stored)
+        ? stored.filter((item) => item && typeof item._id === "string")
+        : [];
+      const previous = history.filter((item) => item._id !== product._id);
+      setRecentlyViewed(previous.slice(0, 10));
+      localStorage.setItem(
+        RECENTLY_VIEWED_KEY,
+        JSON.stringify([product, ...previous].slice(0, 10)),
+      );
+    } catch {
+      setRecentlyViewed([]);
+    }
+  }, [product, productId]);
+
+  const clearRecentlyViewed = () => {
+    try {
+      localStorage.removeItem(RECENTLY_VIEWED_KEY);
+      setRecentlyViewed([]);
+      toast.success("Browsing history cleared");
+    } catch {
+      toast.error("Unable to clear browsing history");
+    }
+  };
 
   const { items: recommendedProducts, loading: recommendationsLoading } =
     useSelector((state: RootState) => state.products);
@@ -788,6 +822,38 @@ const ProductDetails = () => {
                 )}
             </div>
           </div>
+
+          {recentlyViewed.length > 0 && (
+            <section
+              className="mt-10 mb-8"
+              aria-label="Recently viewed products"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                <h2 className="font-comic text-3xl tracking-wide text-gray-900 md:text-5xl">
+                  Recently Viewed Products
+                </h2>
+                <button
+                  type="button"
+                  onClick={clearRecentlyViewed}
+                  className={`font-comic rounded-full bg-white px-4 py-2 text-gray-900 hover:bg-[#FFD93D] ${COMIC_BTN}`}
+                >
+                  Clear History
+                </button>
+              </div>
+              <div className="flex gap-5 overflow-x-auto px-1 py-5 snap-x">
+                {recentlyViewed
+                  .filter((item) => item._id !== product._id)
+                  .map((item) => (
+                    <div
+                      key={item._id}
+                      className="w-[280px] sm:w-[340px] shrink-0 snap-start"
+                    >
+                      <ProductCard productDetails={item} />
+                    </div>
+                  ))}
+              </div>
+            </section>
+          )}
 
           <div className="pt-10">
             <h2 className="font-comic pb-6 text-4xl tracking-wide text-gray-900 md:text-5xl">

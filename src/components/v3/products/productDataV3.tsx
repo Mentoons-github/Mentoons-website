@@ -1,12 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth, useUser } from "@clerk/clerk-react";
 import {
   CalendarClock,
-  ChevronDown,
   Gift,
-  Heart,
   Search,
   ShoppingCart,
   Star,
@@ -41,16 +39,6 @@ import {
 } from "./productFilters";
 import { api } from "@/api/axiosInstance/axiosInstance";
 
-type SortKey = "popularity" | "newest" | "price-asc" | "price-desc";
-
-const SORT_OPTIONS: { value: SortKey; label: string }[] = [
-  { value: "popularity", label: "Popularity" },
-  { value: "newest", label: "Newest" },
-  { value: "price-asc", label: "Price: Low to High" },
-  { value: "price-desc", label: "Price: High to Low" },
-];
-
-// Comic look: ink border + hard offset shadow that "presses" on click
 const COMIC_BTN =
   "border-2 border-gray-900 shadow-[2px_2px_0_0_#111827] transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-none";
 
@@ -67,6 +55,12 @@ const getDiscountInfo = (product: ProductBase) => {
   return percentOff > 0 ? { mrp, sellingPrice, percentOff } : null;
 };
 
+const normalizeSearch = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/colour/g, "color")
+    .replace(/[^a-z0-9+]/g, "");
+
 const matchesSearch = (product: ProductBase, term: string): boolean => {
   const q = term.trim().toLowerCase();
   if (!q) return true;
@@ -74,6 +68,9 @@ const matchesSearch = (product: ProductBase, term: string): boolean => {
   const ageCategory = product.ageCategory || "";
   if (product.title.toLowerCase().includes(q)) return true;
   if (ageCategory.toLowerCase().includes(q)) return true;
+
+  const nq = normalizeSearch(q);
+  if (nq && normalizeSearch(product.title).includes(nq)) return true;
 
   const n = parseInt(q, 10);
   if (isNaN(n)) return false;
@@ -85,19 +82,8 @@ const matchesSearch = (product: ProductBase, term: string): boolean => {
   return false;
 };
 
-const sortProducts = (products: ProductBase[], sortKey: SortKey) => {
-  const list = [...products];
-  switch (sortKey) {
-    case "popularity":
-      return list.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
-    case "price-asc":
-      return list.sort((a, b) => getSellingPrice(a) - getSellingPrice(b));
-    case "price-desc":
-      return list.sort((a, b) => getSellingPrice(b) - getSellingPrice(a));
-    default:
-      return list;
-  }
-};
+const sortByRating = (products: ProductBase[]) =>
+  [...products].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
 
 type CartHandler = (
   e: React.MouseEvent<HTMLButtonElement>,
@@ -106,16 +92,12 @@ type CartHandler = (
 
 const ProductCardV3 = ({
   product,
-  isFavourite,
-  onToggleFavourite,
   handleAddToCart,
   handleBuyNow,
   onSendGift,
   isLoading,
 }: {
   product: ProductBase;
-  isFavourite: boolean;
-  onToggleFavourite: (id: string) => void;
   handleAddToCart: CartHandler;
   handleBuyNow: CartHandler;
   onSendGift: (product: ProductBase) => void;
@@ -129,7 +111,7 @@ const ProductCardV3 = ({
   return (
     <article
       onClick={() => navigate(getProductDetailPath(product))}
-      className="flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border-2 border-gray-900 bg-white p-2 shadow-[5px_5px_0_0_#111827] transition hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[8px_8px_0_0_#111827]"
+      className="flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border-2 border-gray-900 bg-white p-2 shadow-[5px_5px_0_0_#111827] transition-all duration-300 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[8px_8px_0_0_#111827]"
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border-2 border-gray-900 bg-[#FFF3E0]">
         {product.ageCategory && (
@@ -147,7 +129,7 @@ const ProductCardV3 = ({
             src={thumbnail}
             alt={product.title}
             loading="lazy"
-            className="h-full w-full object-contain"
+            className="h-full w-full object-contain transition-transform duration-500 ease-out motion-safe:hover:scale-105"
           />
         ) : (
           <div className="font-comic flex h-full items-center justify-center text-lg tracking-wide text-gray-500">
@@ -157,7 +139,7 @@ const ProductCardV3 = ({
       </div>
 
       <div className="flex flex-1 flex-col px-1 pb-1 pt-2.5">
-        <h3 className="font-comic line-clamp-1 text-xl tracking-wide text-gray-900">
+        <h3 className="font-comic text-xl leading-tight tracking-wide break-words text-gray-900">
           {product.title}
         </h3>
 
@@ -185,60 +167,49 @@ const ProductCardV3 = ({
           </p>
         )}
 
-        <div className="mt-auto flex items-center justify-between pt-3">
-          <div className="flex items-baseline gap-1.5">
-            <span className="font-comic-chip text-xl tracking-wide text-gray-900">
-              ₹{discount ? discount.sellingPrice : product.price}
+        <div className="mt-auto flex flex-wrap items-baseline gap-1.5 pt-3">
+          <span className="font-comic-chip text-xl tracking-wide text-gray-900">
+            ₹{discount ? discount.sellingPrice : product.price}
+          </span>
+          {discount && (
+            <span className="text-xs text-gray-400 line-through">
+              ₹{discount.mrp}
             </span>
-            {discount && (
-              <span className="text-xs text-gray-400 line-through">
-                ₹{discount.mrp}
-              </span>
-            )}
-          </div>
-
-          <button
-            type="button"
-            aria-label={
-              isFavourite ? "Remove from favourites" : "Add to favourites"
-            }
-            aria-pressed={isFavourite}
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleFavourite(product._id);
-            }}
-            className="rounded-full border-2 border-gray-900 bg-white p-1 text-gray-900 transition hover:bg-red-100"
-          >
-            <Heart
-              className={`h-4 w-4 ${
-                isFavourite ? "fill-red-500 text-red-500" : ""
-              }`}
-            />
-          </button>
+          )}
         </div>
 
-        <div className="mt-3 flex flex-nowrap items-stretch gap-1.5">
-          <button
-            type="button"
-            disabled={isLoading}
-            onClick={(e) => {
-              e.stopPropagation();
-              handleAddToCart(e, product);
-            }}
-            className={`font-comic flex min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-[#FFD93D] px-1.5 py-1.5 text-base tracking-wide text-gray-900 hover:bg-[#ff9800] hover:text-white disabled:opacity-50 ${COMIC_BTN}`}
-          >
-            {isPreorder ? (
-              <>
-                <span className="truncate">Preorder</span>
-                <CalendarClock className="h-3.5 w-3.5 shrink-0" />
-              </>
-            ) : (
-              <>
-                <span className="truncate">Add to Cart</span>
-                <ShoppingCart className="h-3.5 w-3.5 shrink-0" />
-              </>
-            )}
-          </button>
+        <div className="mt-3 flex flex-col gap-2">
+          <div className="flex items-stretch gap-2">
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleAddToCart(e, product);
+              }}
+              className={`font-comic flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-base tracking-wide disabled:opacity-50 min-w-0 flex-1 bg-[#FFD93D] text-gray-900 hover:bg-[#ff9800] hover:text-white ${COMIC_BTN}`}
+            >
+              <span>{isPreorder ? "Preorder" : "Add to Cart"}</span>
+              {isPreorder ? (
+                <CalendarClock className="h-4 w-4 shrink-0" />
+              ) : (
+                <ShoppingCart className="h-4 w-4 shrink-0" />
+              )}
+            </button>
+            <button
+              type="button"
+              disabled={isLoading}
+              aria-label={`Buy ${product.title} now`}
+              title="Buy now"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleBuyNow(e, product);
+              }}
+              className={`flex w-11 shrink-0 items-center justify-center rounded-lg bg-white text-gray-900 hover:bg-[#ff9800] hover:text-white disabled:opacity-50 ${COMIC_BTN}`}
+            >
+              <Zap className="h-4 w-4" />
+            </button>
+          </div>
           <button
             type="button"
             disabled={isLoading}
@@ -246,22 +217,10 @@ const ProductCardV3 = ({
               e.stopPropagation();
               onSendGift(product);
             }}
-            className={`font-comic flex min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-pink-500 px-1.5 py-1.5 text-base tracking-wide text-white hover:bg-red-500 disabled:opacity-50 ${COMIC_BTN}`}
+            className={`font-comic flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-base tracking-wide disabled:opacity-50 w-full bg-pink-500 text-white hover:bg-red-500 ${COMIC_BTN}`}
           >
-            <Gift className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">Send as Gift</span>
-          </button>
-          <button
-            type="button"
-            disabled={isLoading}
-            aria-label={`Buy ${product.title} now`}
-            onClick={(e) => {
-              e.stopPropagation();
-              handleBuyNow(e, product);
-            }}
-            className={`flex shrink-0 items-center justify-center rounded-lg bg-white px-2.5 text-gray-900 hover:bg-[#ff9800] hover:text-white disabled:opacity-50 ${COMIC_BTN}`}
-          >
-            <Zap className="h-4 w-4" />
+            <Gift className="h-4 w-4 shrink-0" />
+            <span>Send as Gift</span>
           </button>
         </div>
       </div>
@@ -298,8 +257,7 @@ const ProductSectionsV3 = ({
 
   const [hasLoaded, setHasLoaded] = useState(false);
   const [searchTerm, setSearchTerm] = useState(urlSearch);
-  const [sortKey, setSortKey] = useState<SortKey>("popularity");
-  const [favourites, setFavourites] = useState<Set<string>>(new Set());
+  const deferredSearch = useDeferredValue(searchTerm);
 
   const [showAddToCartModal, setShowAddToCartModal] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
@@ -332,14 +290,6 @@ const ProductSectionsV3 = ({
   useEffect(() => {
     setSearchTerm(urlSearch);
   }, [urlSearch]);
-
-  const toggleFavourite = (id: string) =>
-    setFavourites((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
 
   const initiatePayment = async (payload: GiftPayload) => {
     if (!giftProduct) return;
@@ -414,20 +364,18 @@ const ProductSectionsV3 = ({
         matchesPriceRanges(product, selectedPriceRanges) &&
         (selectedAvailability.length === 0 ||
           selectedAvailability.includes(getAvailability(product))) &&
-        matchesSearch(product, searchTerm),
+        matchesSearch(product, deferredSearch),
     );
-    return sortProducts(filtered, sortKey);
+    return sortByRating(filtered);
   }, [
     products,
     selectedAgeCategories,
     selectedPriceRanges,
     selectedAvailability,
-    searchTerm,
-    sortKey,
+    deferredSearch,
   ]);
 
   const isAllView = selectedCategory.id === ALL_CATEGORY_ID;
-  // A group view (e.g. "Cards") shows several categories as sections
   const groupIds = selectedCategory.groupIds;
   const isGroupView = !!groupIds && groupIds.length > 0;
   const showSections = isAllView || isGroupView;
@@ -463,21 +411,32 @@ const ProductSectionsV3 = ({
   if (loading && !hasLoaded) return <ProductsLoadingSkeleton />;
   if (error) return <ErrorDisplay message={error} />;
 
-  const renderCard = (product: ProductBase) => (
-    <ProductCardV3
+  const renderCard = (product: ProductBase, index: number) => (
+    <div
       key={product._id}
-      product={product}
-      isFavourite={favourites.has(product._id)}
-      onToggleFavourite={toggleFavourite}
-      handleAddToCart={handleAddToCart}
-      handleBuyNow={handleBuyNow}
-      onSendGift={setGiftProduct}
-      isLoading={isLoading}
-    />
+      className="product-card-in h-full"
+      style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}
+    >
+      <ProductCardV3
+        product={product}
+        handleAddToCart={handleAddToCart}
+        handleBuyNow={handleBuyNow}
+        onSendGift={setGiftProduct}
+        isLoading={isLoading}
+      />
+    </div>
   );
 
   return (
     <div className="w-full" id="product">
+      <style>{`
+        @media (prefers-reduced-motion: no-preference) {
+          .product-card-in { animation: product-card-in .45s ease-out backwards; }
+        }
+        @keyframes product-card-in {
+          from { opacity: 0; transform: translateY(14px); }
+        }
+      `}</style>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-comic text-3xl tracking-wide text-gray-900 sm:text-4xl">
           {selectedCategory.label}{" "}
@@ -486,7 +445,7 @@ const ProductSectionsV3 = ({
           </span>
         </h2>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="w-full sm:w-auto">
           <div className="relative">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-900"
@@ -498,7 +457,7 @@ const ProductSectionsV3 = ({
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search products..."
               aria-label="Search products"
-              className="w-56 rounded-xl border-2 border-gray-900 bg-white py-2 pl-9 pr-8 text-sm font-medium shadow-[3px_3px_0_0_#111827] outline-none focus:bg-[#FFF3E0]"
+              className="w-full sm:w-72 rounded-xl border-2 border-gray-900 bg-white py-2 pl-9 pr-8 text-sm font-medium shadow-[3px_3px_0_0_#111827] outline-none focus:bg-[#FFF3E0]"
             />
             {searchTerm && (
               <button
@@ -511,26 +470,6 @@ const ProductSectionsV3 = ({
               </button>
             )}
           </div>
-
-          <label className="relative flex items-center text-sm text-gray-900">
-            <span className="sr-only">Sort products</span>
-            <select
-              value={sortKey}
-              onChange={(e) => setSortKey(e.target.value as SortKey)}
-              className="font-comic cursor-pointer appearance-none rounded-xl border-2 border-gray-900 bg-[#FFD93D] py-1.5 pl-3 pr-9 text-base tracking-wide shadow-[3px_3px_0_0_#111827] outline-none"
-            >
-              {SORT_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  Sort by: {option.label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              className="pointer-events-none absolute right-2 h-4 w-4 text-gray-900"
-              strokeWidth={3}
-              aria-hidden="true"
-            />
-          </label>
         </div>
       </div>
 
@@ -586,7 +525,7 @@ const ProductSectionsV3 = ({
                   </span>
                   {category.label}
                 </h3>
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))] gap-5">
                   {items.map(renderCard)}
                 </div>
               </section>
@@ -596,7 +535,7 @@ const ProductSectionsV3 = ({
       )}
 
       {!showSections && categoryProducts.length > 0 && (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))] gap-5">
           {categoryProducts.map(renderCard)}
         </div>
       )}

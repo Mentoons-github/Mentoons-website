@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@clerk/clerk-react";
 import { useStatusModal } from "@/context/adda/statusModalContext";
 import {
@@ -17,6 +17,7 @@ import {
   ChevronDown,
   Check,
   ArrowLeft,
+  ArrowRight,
   PenLine,
   Loader2,
   Search,
@@ -25,7 +26,10 @@ import {
   ClipboardCheck,
   SlidersHorizontal,
   History,
+  Home,
 } from "lucide-react";
+
+const ADMIN_HOME_PATH = "/admin/home";
 
 const LOGO_URL =
   "https://mentoons-website.s3.ap-northeast-1.amazonaws.com/logo/ec9141ccd046aff5a1ffb4fe60f79316.png";
@@ -36,9 +40,6 @@ const OFF_DAYS = [0, 6];
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 const SIGNATURE_MAX_WIDTH = 600;
 
-// how long the "loading next report" screen is shown after signing
-const NEXT_REPORT_DELAY_MS = 2500;
-
 type Tab = "type" | "draw" | "upload";
 type Filter = "all" | "missing" | "submitted" | "signed";
 type DayStatus = DailyReportRow["status"] | "off" | "future" | "unknown";
@@ -48,10 +49,11 @@ interface DayStat {
   complete?: string;
 }
 
-interface NextLoading {
+interface NextUp {
   id: string;
   name: string;
   signedName: string;
+  role: string;
 }
 
 const STATUS: Record<DailyReportRow["status"], { text: string; cls: string }> =
@@ -180,8 +182,9 @@ const YesNoMark = ({
 );
 
 const AdminDailyReports = () => {
-  const { getToken } = useAuth();
+  const { getToken, isLoaded, isSignedIn } = useAuth();
   const { showStatus } = useStatusModal();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const todayKey = toKey(new Date());
@@ -206,7 +209,6 @@ const AdminDailyReports = () => {
   const [filter, setFilter] = useState<Filter>("all");
   const [openId, setOpenId] = useState<string | null>(null);
 
-  // toolbar panels
   const [showCalendar, setShowCalendar] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
 
@@ -215,7 +217,6 @@ const AdminDailyReports = () => {
   const [sigDraft, setSigDraft] = useState<string | null>(null);
   const [useSaved, setUseSaved] = useState(false);
   const [signing, setSigning] = useState(false);
-  const [confirmOpen, setConfirmOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>("type");
   const [typedSig, setTypedSig] = useState("");
@@ -229,13 +230,11 @@ const AdminDailyReports = () => {
   const [saveForLater, setSaveForLater] = useState(true);
   const [savingSig, setSavingSig] = useState(false);
 
-  // per-employee week statistics
   const [weekData, setWeekData] = useState<Record<string, DayStat>>({});
   const [weekLoading, setWeekLoading] = useState(false);
 
-  // "loading next report" screen shown after signing
-  const [nextLoading, setNextLoading] = useState<NextLoading | null>(null);
-  const nextTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [nextUp, setNextUp] = useState<NextUp | null>(null);
+  const [allDoneOpen, setAllDoneOpen] = useState(false);
 
   const requestId = useRef(0);
   const weekRequestId = useRef(0);
@@ -264,7 +263,6 @@ const AdminDailyReports = () => {
   const hasDiscussed =
     report?.didAsDiscussed === "YES" || report?.didAsDiscussed === "NO";
 
-  // week statistics for the open employee
   const weekValues = Object.values(weekData);
   const statSigned = weekValues.filter((d) => d.status === "signed").length;
   const statWaiting = weekValues.filter((d) => d.status === "submitted").length;
@@ -278,18 +276,10 @@ const AdminDailyReports = () => {
     setUseSaved(false);
   };
 
-  const cancelNextLoading = () => {
-    if (nextTimer.current) {
-      clearTimeout(nextTimer.current);
-      nextTimer.current = null;
-    }
-    setNextLoading(null);
-  };
-
   useEffect(() => {
     clearDraft();
-    setConfirmOpen(false);
-    cancelNextLoading();
+    setNextUp(null);
+    setAllDoneOpen(false);
     loadRows();
   }, [selectedKey]);
 
@@ -297,21 +287,24 @@ const AdminDailyReports = () => {
     if (openId) loadWeekStats(openId);
   }, [openId, weekStartKey]);
 
-  useEffect(() => {
-    (async () => {
+  const loadSavedSig = async () => {
+    try {
       const token = await getToken();
       if (!token) return;
       const res = await fetchMySignature(token);
       if (res.success) setSavedSig(res.data?.signature ?? null);
-    })();
-  }, []);
+    } catch (err) {
+      console.error("Could not load saved signature:", err);
+    }
+  };
 
-  // clear the pending timer if the page is left
   useEffect(() => {
-    return () => {
-      if (nextTimer.current) clearTimeout(nextTimer.current);
-    };
-  }, []);
+    if (isLoaded && isSignedIn) loadSavedSig();
+  }, [isLoaded, isSignedIn]);
+
+  useEffect(() => {
+    if (openId && !savedSig && isLoaded && isSignedIn) loadSavedSig();
+  }, [openId]);
 
   const loadRows = async () => {
     const myRequest = ++requestId.current;
@@ -415,7 +408,6 @@ const AdminDailyReports = () => {
     }
   };
 
-  // Step 1: the "Sign report" button only validates and asks for confirmation
   const requestSign = () => {
     if (!openRow || !report?._id) return;
 
@@ -427,10 +419,9 @@ const AdminDailyReports = () => {
       showStatus("error", "Please add your signature before signing.");
       return;
     }
-    setConfirmOpen(true);
+    handleSign();
   };
 
-  // finds the next report waiting for signature (after the current one, wrapping around)
   const findNextSubmitted = (currentId: string) => {
     const idx = rows.findIndex((r) => r.employeeId === currentId);
     const ordered = [
@@ -444,31 +435,24 @@ const AdminDailyReports = () => {
     );
   };
 
-  // shows the loader for a moment, then opens the next person's report
-  const goToNextReport = (next: DailyReportRow, signedName: string) => {
-    if (nextTimer.current) clearTimeout(nextTimer.current);
-
-    setNextLoading({
-      id: next.employeeId,
-      name: next.name,
-      signedName,
-    });
-
-    nextTimer.current = setTimeout(() => {
-      nextTimer.current = null;
-      clearDraft();
-      setOpenId(next.employeeId);
-      setNextLoading(null);
-    }, NEXT_REPORT_DELAY_MS);
+  const proceedToNext = () => {
+    if (!nextUp) return;
+    clearDraft();
+    setOpenId(nextUp.id);
+    setNextUp(null);
   };
 
-  // Step 2: runs after the admin confirms in the dialog
+  const backToAllEmployees = () => {
+    setNextUp(null);
+    setOpenId(null);
+    clearDraft();
+  };
+
   const handleSign = async () => {
     if (!openRow || !report?._id || !sigDraft) return;
 
     if (!hasDiscussed) {
       showStatus("error", 'Please mark "Did as per discussed" before signing.');
-      setConfirmOpen(false);
       return;
     }
 
@@ -510,16 +494,21 @@ const AdminDailyReports = () => {
         [selectedKey]: { ...prev[selectedKey], status: "signed" },
       }));
       clearDraft();
-      showStatus("success", `Report signed for ${signedName}.`);
 
       if (nextRow) {
-        goToNextReport(nextRow, signedName);
+        setNextUp({
+          id: nextRow.employeeId,
+          name: nextRow.name,
+          signedName,
+          role: [nextRow.jobRole, nextRow.department]
+            .filter(Boolean)
+            .join(" · "),
+        });
       } else {
-        showStatus("success", "No more reports waiting for signature.");
+        setAllDoneOpen(true);
       }
     } finally {
       setSigning(false);
-      setConfirmOpen(false);
     }
   };
 
@@ -556,20 +545,17 @@ const AdminDailyReports = () => {
     setWeekStart(startOfWeek(fromKey(value)));
   };
 
-  // pick from the calendar panel and close it
   const pickFromCalendar = (value: string) => {
     pickDate(value);
     setShowCalendar(false);
   };
 
-  // jump straight to today's report
   const showToday = () => {
     pickDate(todayKey);
     setShowCalendar(false);
     setShowFilters(false);
   };
 
-  // jump straight to yesterday's report
   const showYesterday = () => {
     pickDate(yesterdayKey);
     setShowCalendar(false);
@@ -802,24 +788,24 @@ const AdminDailyReports = () => {
     year: "numeric",
   });
 
+  const submittedRows = rows.filter((r) => r.status !== "missing");
+  const notSubmittedRows = rows.filter((r) => r.status === "missing");
+
+  const goToAdminHome = () => {
+    setAllDoneOpen(false);
+    navigate(ADMIN_HOME_PATH);
+  };
+
   const isToday = selectedKey === todayKey;
   const isYesterday = selectedKey === yesterdayKey;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 p-3 sm:p-4 md:p-6">
-      <style>{`
-        @keyframes nextReportBar {
-          from { width: 0%; }
-          to { width: 100%; }
-        }
-      `}</style>
-
       <div className="max-w-7xl mx-auto">
         <h1 className="mb-4 text-2xl sm:text-3xl font-bold text-black text-left">
           Daily Report
         </h1>
 
-        {/* ---------- Toolbar: calendar + today/yesterday + filter buttons, search ---------- */}
         <div className="bg-white rounded-2xl shadow-lg p-3 sm:p-4 mb-4">
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -913,7 +899,6 @@ const AdminDailyReports = () => {
             )}
           </div>
 
-          {/* Calendar panel */}
           {showCalendar && (
             <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
               <div className="flex flex-wrap items-center gap-2 mb-3">
@@ -995,7 +980,6 @@ const AdminDailyReports = () => {
             </div>
           )}
 
-          {/* Filter panel */}
           {showFilters && !openRow && (
             <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-wrap gap-2">
               {filterTabs.map((t) => (
@@ -1018,7 +1002,6 @@ const AdminDailyReports = () => {
           )}
         </div>
 
-        {/* ---------- Employees list (always first) ---------- */}
         {!openRow && (
           <div className="bg-white rounded-2xl shadow-lg p-3 sm:p-4 md:p-6">
             {loading ? (
@@ -1074,39 +1057,53 @@ const AdminDailyReports = () => {
           </div>
         )}
 
-        {/* ---------- Loader shown after signing, before the next report ---------- */}
-        {openRow && nextLoading && (
+        {openRow && nextUp && (
           <div className="bg-white rounded-2xl shadow-lg p-8 sm:p-12 flex flex-col items-center text-center">
-            <div className="flex items-center gap-2 text-sm font-semibold text-green-700 bg-green-50 border border-green-200 rounded-full px-4 py-1.5 mb-6">
+            <div className="flex items-center gap-2 text-sm font-semibold text-green-700 bg-green-50 border border-green-200 rounded-full px-4 py-1.5 mb-8">
               <Check className="w-4 h-4" strokeWidth={3} />
-              Report signed for {nextLoading.signedName}
+              Report signed for {nextUp.signedName}
             </div>
 
-            <div className="relative mb-5">
-              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center text-2xl font-semibold">
-                {initials(nextLoading.name)}
+            <div className="text-sm text-slate-500 mb-4">
+              Moving to the next person
+            </div>
+
+            <div className="w-20 h-20 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center text-2xl font-semibold mb-4">
+              {initials(nextUp.name)}
+            </div>
+
+            <div className="text-xl sm:text-2xl font-bold text-slate-800 break-words">
+              {nextUp.name}
+            </div>
+            {nextUp.role && (
+              <div className="text-sm text-slate-500 capitalize mt-1 break-words">
+                {nextUp.role}
               </div>
-              <Loader2 className="w-24 h-24 animate-spin text-blue-300 absolute -top-2 -left-2" />
+            )}
+
+            <div className="mt-3 inline-block px-3 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-700">
+              Waiting for signature
             </div>
 
-            <div className="text-sm text-slate-500">Loading next report</div>
-            <div className="text-xl sm:text-2xl font-bold text-slate-800 mt-1 break-words">
-              {nextLoading.name}
-            </div>
-
-            <div className="w-full max-w-xs h-2 rounded-full bg-slate-100 overflow-hidden mt-6">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-600"
-                style={{
-                  animation: `nextReportBar ${NEXT_REPORT_DELAY_MS}ms linear forwards`,
-                }}
-              />
+            <div className="flex flex-col sm:flex-row gap-3 mt-8 w-full sm:w-auto">
+              <button
+                onClick={backToAllEmployees}
+                className="px-6 py-3 rounded-xl text-sm font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              >
+                Back to all employees
+              </button>
+              <button
+                onClick={proceedToNext}
+                className="px-8 py-3 rounded-xl font-semibold text-white bg-gradient-to-r from-green-500 to-emerald-600 shadow-lg hover:shadow-xl transition flex items-center justify-center gap-2"
+              >
+                Proceed to next report
+                <ArrowRight className="w-4 h-4" />
+              </button>
             </div>
           </div>
         )}
 
-        {/* ---------- Selected employee: form (left) + statistics (right) ---------- */}
-        {openRow && !nextLoading && (
+        {openRow && !nextUp && (
           <div>
             <div className="mb-4 flex items-center gap-3 flex-wrap">
               <button
@@ -1130,7 +1127,6 @@ const AdminDailyReports = () => {
             </div>
 
             <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
-              {/* ----- LEFT: report form ----- */}
               <div className="min-w-0">
                 {loading ? (
                   <div className="bg-white rounded-2xl shadow-lg flex items-center justify-center py-16 text-slate-500 gap-2">
@@ -1352,7 +1348,6 @@ const AdminDailyReports = () => {
                       </div>
                     </div>
 
-                    {/* ---------- Sign report button: directly after the form ---------- */}
                     {!isSigned ? (
                       <div className="mt-4 bg-white rounded-2xl shadow-lg p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div className="text-sm min-w-0">
@@ -1397,7 +1392,6 @@ const AdminDailyReports = () => {
                 )}
               </div>
 
-              {/* ----- RIGHT: employee statistics ----- */}
               <aside className="bg-white rounded-2xl shadow-lg p-4 xl:sticky xl:top-4">
                 <div className="flex items-center gap-3 mb-4">
                   <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center font-semibold shrink-0">
@@ -1475,50 +1469,95 @@ const AdminDailyReports = () => {
         )}
       </div>
 
-      {/* ---------- Confirm signing dialog ---------- */}
-      {confirmOpen && openRow && (
+      {allDoneOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-3">
-          <div className="bg-white rounded-2xl shadow-2xl w-[420px] max-w-full p-5">
-            <div className="font-bold text-slate-800 text-lg mb-1">
-              Sign this report?
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="all-signed-title"
+            className="bg-white rounded-2xl shadow-2xl w-[460px] max-w-full max-h-[90vh] overflow-y-auto p-6"
+          >
+            <div className="flex flex-col items-center text-center">
+              <div className="w-14 h-14 rounded-full bg-green-100 text-green-600 flex items-center justify-center mb-3">
+                <Check className="w-8 h-8" strokeWidth={3} />
+              </div>
+              <h2
+                id="all-signed-title"
+                className="text-xl font-bold text-slate-800"
+              >
+                All reports signed
+              </h2>
+              <p className="text-sm text-slate-500 mt-1">
+                {displayDate(selectedKey)}
+              </p>
+              <div className="mt-4 inline-block px-4 py-1.5 rounded-full text-sm font-semibold bg-blue-100 text-blue-700">
+                {submittedRows.length} out of {rows.length} reports submitted
+              </div>
             </div>
-            <p className="text-sm text-slate-600 mb-3">
-              You are about to sign the daily report of{" "}
-              <span className="font-semibold">{openRow.name}</span> for{" "}
-              <span className="font-semibold">{displayDate(selectedKey)}</span>.
-              Once signed, it cannot be edited.
-            </p>
-            {sigDraft && (
-              <div className="border border-slate-200 rounded-xl bg-white p-2 flex items-center justify-center min-h-[64px] mb-4">
-                <img
-                  src={sigDraft}
-                  alt="Signature preview"
-                  className="max-h-16 max-w-full object-contain"
-                />
+
+            <div className="mt-5">
+              <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">
+                Submitted
+              </div>
+              <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl">
+                {submittedRows.map((r) => (
+                  <div
+                    key={r.employeeId}
+                    className="flex items-center gap-3 px-3 py-2"
+                  >
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center text-xs font-semibold shrink-0">
+                      {initials(r.name)}
+                    </div>
+                    <span className="flex-1 min-w-0 text-sm font-medium text-slate-800 break-words">
+                      {r.name}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${STATUS[r.status].cls}`}
+                    >
+                      {STATUS[r.status].text}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {notSubmittedRows.length > 0 && (
+              <div className="mt-4">
+                <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">
+                  Not submitted
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {notSubmittedRows.map((r) => (
+                    <span
+                      key={r.employeeId}
+                      className="px-3 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-600"
+                    >
+                      {r.name}
+                    </span>
+                  ))}
+                </div>
               </div>
             )}
-            <div className="flex gap-2 justify-end">
+
+            <div className="flex flex-col sm:flex-row gap-2 mt-6">
               <button
-                onClick={() => setConfirmOpen(false)}
-                disabled={signing}
-                className="px-4 py-2 rounded-xl text-sm font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                onClick={() => setAllDoneOpen(false)}
+                className="px-5 py-3 rounded-xl text-sm font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
               >
-                Cancel
+                Stay here
               </button>
               <button
-                onClick={handleSign}
-                disabled={signing}
-                className="px-5 py-2 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-green-500 to-emerald-600 shadow hover:shadow-md disabled:opacity-50 flex items-center gap-2"
+                onClick={goToAdminHome}
+                className="flex-1 px-6 py-3 rounded-xl font-semibold text-white bg-gradient-to-r from-green-500 to-emerald-600 shadow-lg hover:shadow-xl transition flex items-center justify-center gap-2"
               >
-                {signing && <Loader2 className="w-4 h-4 animate-spin" />}
-                {signing ? "Signing..." : "Yes, sign report"}
+                <Home className="w-4 h-4" />
+                Go back to home page
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* ---------- Add signature modal ---------- */}
       {modalOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-3">
           <div className="bg-white border-2 border-gray-700 w-[480px] max-w-full p-5">

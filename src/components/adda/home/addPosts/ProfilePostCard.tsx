@@ -1,73 +1,16 @@
-import { Post } from "@/pages/v2/adda/userProfile";
-
-// import PostContent from "./renderPostContent";
+import type { Post } from "@/pages/v2/adda/userProfile";
 import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import Highlight from "@/components/common/modal/highlight";
+import type { PostData } from "./PostCard";
 
-export type PostType =
-  | "text"
-  | "photo"
-  | "video"
-  | "article"
-  | "event"
-  | "mixed";
-
-export interface PostData {
-  _id: string;
-  postType: PostType;
-  postUrl?: string;
-  user: {
-    _id: string;
-    name: string;
-    email: string | "";
-    picture: string;
-  };
-  content?: string;
-  title?: string;
-  media?: {
-    url: string;
-    type: "image" | "video";
-    caption?: string;
-  }[];
-  article?: {
-    body: string;
-    coverImage: string;
-  };
-  event?: {
-    startDate: string;
-    endDate: string;
-    venue: string;
-    description: string;
-    coverImage: string;
-  };
-  likes: string[];
-  comments: Comment[];
-  shares: string[];
-  saves: number;
-  tags?: string[];
-  location?: string;
-  visibility: "public" | "friends" | "private";
-  createdAt: string;
-  updatedAt?: string;
-}
+export type { PostData, PostType } from "./PostCard";
 
 interface PostCardProps {
   post: PostData;
   isUser?: boolean;
   setUserPosts?: React.Dispatch<React.SetStateAction<Post[]>>;
   onDelete?: (postId: string) => void;
-}
-
-interface Comment {
-  _id: number;
-  user: {
-    _id: string;
-    email: string;
-    name: string;
-    picture: string;
-  };
-  content: string;
 }
 
 const ProfilePostCard = ({ post }: PostCardProps) => {
@@ -81,7 +24,9 @@ const ProfilePostCard = ({ post }: PostCardProps) => {
 
     useEffect(() => {
       const handleResize = () => setIsMobile(window.innerWidth < 640);
+
       window.addEventListener("resize", handleResize);
+
       return () => window.removeEventListener("resize", handleResize);
     }, []);
 
@@ -115,19 +60,21 @@ const ProfilePostCard = ({ post }: PostCardProps) => {
             )}
           </p>
         );
+
       case "photo":
         return (
           <div
             className="w-full"
             onClick={() => navigate(`/adda/post/${post._id}`)}
           >
-            <p className="figtree text-[#3E3E59] text-base w-full break-words ">
+            <p className="figtree text-[#3E3E59] text-base w-full break-words">
               {isExpanded
                 ? post.content
                 : post.content?.slice(0, charLimit) +
                   (post.content && post.content.length > charLimit
                     ? "..."
                     : "")}
+
               {post.content && post.content.length > charLimit && (
                 <button
                   onClick={() => setIsExpanded(!isExpanded)}
@@ -137,6 +84,7 @@ const ProfilePostCard = ({ post }: PostCardProps) => {
                 </button>
               )}
             </p>
+
             {post.media && post.media.length > 0 && (
               <img
                 src={post.media[0].url}
@@ -147,19 +95,21 @@ const ProfilePostCard = ({ post }: PostCardProps) => {
             )}
           </div>
         );
+
       case "video":
         return (
           <div
-            className="w-full h-full "
+            className="w-full h-full"
             onClick={() => navigate(`/adda/post/${post._id}`)}
           >
-            <p className="figtree text-[#3E3E59] text-base w-full break-words mb-">
+            <p className="figtree text-[#3E3E59] text-base w-full break-words">
               {isExpanded
                 ? post.content
                 : post.content?.slice(0, charLimit) +
                   (post.content && post.content.length > charLimit
                     ? "..."
                     : "")}
+
               {post.content && post.content.length > charLimit && (
                 <button
                   onClick={() => setIsExpanded(!isExpanded)}
@@ -169,6 +119,7 @@ const ProfilePostCard = ({ post }: PostCardProps) => {
                 </button>
               )}
             </p>
+
             {post.media &&
               post.media.length > 0 &&
               post.media[0].type === "video" && (
@@ -183,6 +134,7 @@ const ProfilePostCard = ({ post }: PostCardProps) => {
               )}
           </div>
         );
+
       case "article":
         return (
           <div
@@ -196,9 +148,11 @@ const ProfilePostCard = ({ post }: PostCardProps) => {
                   alt={post.title || "Article"}
                   className="w-full h-32 md:h-40 object-cover rounded-lg"
                 />
+
                 <h3 className="font-medium text-orange-500">
                   {post.title || "Read Article"}
                 </h3>
+
                 {post.article.body && (
                   <p className="mt-1 text-sm text-gray-500">
                     {post.article.body.substring(0, limit)}...
@@ -208,6 +162,7 @@ const ProfilePostCard = ({ post }: PostCardProps) => {
             )}
           </div>
         );
+
       case "event":
         return (
           <div
@@ -221,6 +176,7 @@ const ProfilePostCard = ({ post }: PostCardProps) => {
                   (post.content && post.content.length > charLimit
                     ? "..."
                     : "")}
+
               {post.content && post.content.length > charLimit && (
                 <button
                   onClick={() => setIsExpanded(!isExpanded)}
@@ -230,6 +186,7 @@ const ProfilePostCard = ({ post }: PostCardProps) => {
                 </button>
               )}
             </p>
+
             {post.event && (
               <div className="block w-full p-3 transition border border-gray-200 rounded-lg hover:bg-gray-50">
                 <img
@@ -237,16 +194,20 @@ const ProfilePostCard = ({ post }: PostCardProps) => {
                   alt={post.title || "Event"}
                   className="object-cover w-full h-32 mb-2 rounded-lg"
                 />
+
                 <h3 className="font-medium text-orange-600">
                   {post.title || "Event"}
                 </h3>
+
                 <p className="mt-1 text-sm text-gray-500">
                   {new Date(post.event.startDate).toLocaleDateString()} -{" "}
                   {new Date(post.event.endDate).toLocaleDateString()}
                 </p>
+
                 <p className="mt-1 text-sm text-gray-500">
                   Venue: {post.event.venue}
                 </p>
+
                 <p className="mt-1 text-sm text-gray-500">
                   {post.event.description.substring(0, 100)}...
                 </p>
@@ -254,6 +215,7 @@ const ProfilePostCard = ({ post }: PostCardProps) => {
             )}
           </div>
         );
+
       default:
         return null;
     }
@@ -261,9 +223,10 @@ const ProfilePostCard = ({ post }: PostCardProps) => {
 
   return (
     <>
-      <div >
+      <div>
         <div className="flex items-center justify-between w-full">
           {renderPostContent()}
+
           {selectedPost && (
             <Highlight selectedPost={selectedPost} setPost={setSelectedPost} />
           )}
