@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { LogOut, Search, ShoppingCart, User, X } from "lucide-react";
+import {
+  ChevronRight,
+  LogOut,
+  Search,
+  ShoppingCart,
+  User,
+  X,
+} from "lucide-react";
 import { FaTimes, FaUserCircle, FaBars } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
@@ -24,6 +31,20 @@ const MENU_BASE_PATHS: Record<string, string> = {
 };
 
 const SPLASH_TAGLINE = "Blogs, Comics, Workshops, Music";
+
+const WORKSHOP_SUBTITLES: Record<string, string> = {
+  instantkatha: "Storytelling",
+  hasyaras: "Laughter",
+  kalakriti: "Art",
+  swar: "Music",
+  comicmaking: "Comics",
+};
+
+const workshopKey = (label: string) =>
+  label.toLowerCase().replace(/[^a-z]/g, "");
+
+const workshopUrl = (label: string) =>
+  `${MENU_BASE_PATHS.workshops}?workshop=${encodeURIComponent(label)}`;
 
 const Header = () => {
   const location = useLocation();
@@ -252,6 +273,70 @@ const Header = () => {
     closeAllDropdowns();
     if (base) navigate(base);
   };
+
+  const handleWorkshopSelect = (
+    e: React.MouseEvent<HTMLButtonElement>,
+    label: string,
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+    closeAllDropdowns();
+    navigate(workshopUrl(label));
+  };
+
+  const renderWorkshopMenu = (items: { id: string; label: string }[]) => (
+    <div
+      className="absolute left-0 top-full z-[10001] pt-2"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <motion.div
+        initial={{ opacity: 0, y: -8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.15 }}
+        role="menu"
+        aria-label="Workshops"
+        className="hdr-menu w-56 overflow-hidden"
+      >
+        <p className="hdr-font border-b-2 border-black bg-[#fde047] px-4 py-1.5 text-xs text-black">
+          WORKSHOPS
+        </p>
+        {items.map((item) => {
+          const active =
+            isPathActive(MENU_BASE_PATHS.workshops) &&
+            workshopKey(
+              new URLSearchParams(location.search).get("workshop") ?? "",
+            ) === workshopKey(item.label);
+          return (
+            <button
+              key={`${item.id}-${item.label}`}
+              type="button"
+              role="menuitem"
+              onClick={(e) => handleWorkshopSelect(e, item.label)}
+              className={`hdr-menu-item hdr-font justify-between ${
+                active ? "bg-orange-100" : ""
+              }`}
+            >
+              <span className="flex items-center gap-3">
+                <span className="h-2 w-2 shrink-0 rounded-full border-2 border-black bg-[#f97316]" />
+                <span className="flex flex-col leading-tight">
+                  <span className="text-sm">{item.label}</span>
+                  {WORKSHOP_SUBTITLES[workshopKey(item.label)] && (
+                    <span className="text-[10px] text-gray-500">
+                      {WORKSHOP_SUBTITLES[workshopKey(item.label)]}
+                    </span>
+                  )}
+                </span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0" />
+            </button>
+          );
+        })}
+        <p className="hdr-font border-t-2 border-black bg-orange-50 py-1 text-center text-[10px] text-gray-600">
+          {items.length} options available
+        </p>
+      </motion.div>
+    </div>
+  );
 
   const handleBrowsePlansClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
@@ -557,15 +642,16 @@ const Header = () => {
                     onMouseEnter={() => handleHover(label.toLowerCase())}
                     onMouseLeave={() => handleMouseLeave(label.toLowerCase())}
                   >
-                    {dropdown[
-                      label.toLowerCase() as keyof DropDownInterface
-                    ] && (
-                      <DropDown
-                        labelType={label.toLowerCase() as any}
-                        items={items}
-                        isOpen={() => closeAllDropdowns()}
-                      />
-                    )}
+                    {dropdown[label.toLowerCase() as keyof DropDownInterface] &&
+                      (label.toLowerCase() === "workshops" ? (
+                        renderWorkshopMenu(items)
+                      ) : (
+                        <DropDown
+                          labelType={label.toLowerCase() as any}
+                          items={items}
+                          isOpen={() => closeAllDropdowns()}
+                        />
+                      ))}
                   </NavButton>
                 </div>
               ) : (
@@ -589,7 +675,8 @@ const Header = () => {
         >
           <NavLink to="/">
             <img
-              src="/assets/common/logo/ec9141ccd046aff5a1ffb4fe60f79316.png"
+              src="/mentoons_christmas.webp"
+              // src="/assets/common/logo/ec9141ccd046aff5a1ffb4fe60f79316.png"
               alt="Logo"
               className="w-24 sm:w-32 xl:w-28 2xl:w-40"
             />
@@ -733,13 +820,16 @@ const Header = () => {
                   onMouseEnter={() => handleHover(label.toLowerCase())}
                   onMouseLeave={() => handleMouseLeave(label.toLowerCase())}
                 >
-                  {dropdown[label.toLowerCase() as keyof DropDownInterface] && (
-                    <DropDown
-                      labelType={"joinus"}
-                      items={items}
-                      isOpen={() => closeAllDropdowns()}
-                    />
-                  )}
+                  {dropdown[label.toLowerCase() as keyof DropDownInterface] &&
+                    (label.toLowerCase() === "workshops" ? (
+                      renderWorkshopMenu(items)
+                    ) : (
+                      <DropDown
+                        labelType={"joinus"}
+                        items={items}
+                        isOpen={() => closeAllDropdowns()}
+                      />
+                    ))}
                 </NavButton>
               </div>
             ) : (

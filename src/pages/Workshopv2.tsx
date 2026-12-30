@@ -1,805 +1,805 @@
-import { useRef, useState, useCallback, useEffect } from "react";
-import { motion } from "framer-motion";
-import { useInView } from "react-intersection-observer";
-import { useAuth, useUser } from "@clerk/clerk-react";
-import axios from "axios";
-import { toast } from "sonner";
-import { BiSolidMessage } from "react-icons/bi";
-import EnquiryModal from "@/components/modals/EnquiryModal";
-import RegirstrationModal from "@/components/modals/RegistrationModal";
-import FAQCard from "@/components/shared/FAQSection/FAQCard";
-// import WorkshopActivities from "@/components/Workshop/activities";
-import WorkshopBanner from "@/components/Workshop/banner/banner";
-import WorkshopInfoCarousel from "@/components/Workshop/carousal";
-// import WorkShopChallenges from "@/components/Workshop/challenges/challenges";
-import { WORKSHOP_FAQ } from "@/constant";
-import { WorkshopCategory } from "@/types";
-import { ModalMessage } from "@/utils/enum";
-import { useSearchParams } from "react-router-dom";
-import AboutWorkshop from "@/components/Workshop/about";
-import ErrorModal from "@/components/adda/modal/error";
-// import WorkshopPlans from "@/components/Workshop/plans/workshopPlan";
+// import { useRef, useState, useCallback, useEffect } from "react";
+// import { motion } from "framer-motion";
+// import { useInView } from "react-intersection-observer";
+// import { useAuth, useUser } from "@clerk/clerk-react";
+// import axios from "axios";
+// import { toast } from "sonner";
+// import { BiSolidMessage } from "react-icons/bi";
+// import EnquiryModal from "@/components/modals/EnquiryModal";
+// import RegirstrationModal from "@/components/modals/RegistrationModal";
+// import FAQCard from "@/components/shared/FAQSection/FAQCard";
+// // import WorkshopActivities from "@/components/Workshop/activities";
+// import WorkshopBanner from "@/components/Workshop/banner/banner";
+// import WorkshopInfoCarousel from "@/components/Workshop/carousal";
+// // import WorkShopChallenges from "@/components/Workshop/challenges/challenges";
+// import { WORKSHOP_FAQ } from "@/constant";
+// import { WorkshopCategory } from "@/types";
+// import { ModalMessage } from "@/utils/enum";
+// import { useSearchParams } from "react-router-dom";
+// import AboutWorkshop from "@/components/Workshop/about";
+// import ErrorModal from "@/components/adda/modal/error";
+// // import WorkshopPlans from "@/components/Workshop/plans/workshopPlan";
 
-const ACCENT = "#FFAA15";
+// const ACCENT = "#FFAA15";
 
-const inputClass =
-  "box-border w-full p-3 rounded-lg bg-white border-2 border-[#1a1a1a] " +
-  "shadow-[3px_3px_0_0_#1a1a1a] transition-all duration-150 " +
-  "placeholder:text-gray-400 focus:outline-none focus:translate-x-[2px] " +
-  "focus:translate-y-[2px] focus:shadow-[1px_1px_0_0_#1a1a1a] " +
-  "focus-visible:ring-2 focus-visible:ring-[#1a1a1a] focus-visible:ring-offset-2";
+// const inputClass =
+//   "box-border w-full p-3 rounded-lg bg-white border-2 border-[#1a1a1a] " +
+//   "shadow-[3px_3px_0_0_#1a1a1a] transition-all duration-150 " +
+//   "placeholder:text-gray-400 focus:outline-none focus:translate-x-[2px] " +
+//   "focus:translate-y-[2px] focus:shadow-[1px_1px_0_0_#1a1a1a] " +
+//   "focus-visible:ring-2 focus-visible:ring-[#1a1a1a] focus-visible:ring-offset-2";
 
-// const labelClass = "text-lg font-semibold text-[#1a1a1a]";
+// // const labelClass = "text-lg font-semibold text-[#1a1a1a]";
 
-const panelClass =
-  "bg-[#FFF8E7] border-2 border-[#1a1a1a] rounded-xl shadow-[6px_6px_0_0_#1a1a1a]";
+// const panelClass =
+//   "bg-[#FFF8E7] border-2 border-[#1a1a1a] rounded-xl shadow-[6px_6px_0_0_#1a1a1a]";
 
-const halftone = {
-  backgroundImage:
-    "radial-gradient(rgba(26,26,26,0.14) 1.5px, transparent 1.5px)",
-  backgroundSize: "14px 14px",
-};
+// const halftone = {
+//   backgroundImage:
+//     "radial-gradient(rgba(26,26,26,0.14) 1.5px, transparent 1.5px)",
+//   backgroundSize: "14px 14px",
+// };
 
-const Workshopv2 = () => {
-  const [selectedCategory, setSelectedCategory] = useState<string>("");
-  const [selectedCategoryIndex, setSelectedCategoryIndex] = useState<number>(0);
-  const [selectedWorkshopIndex, setSelectedWorkshopIndex] = useState<number>(0);
-  const [categories, setCategories] = useState<WorkshopCategory[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [showEnquiryModal, setShowEnquiryModal] = useState(false);
-  const [showRegistrationModal, setShowRegistrationModal] = useState(false);
-  const [enquiryMessage, setEnquiryMessage] = useState("");
-  const [enquiryEmail, setEnquiryEmail] = useState("");
-  const [enquiryName, setEnquiryName] = useState("");
-  const [expandedIndex, setExpandedIndex] = useState<number>(0);
-  const [user, setUser] = useState<any>();
-  const [currentSlide, setCurrentSlide] = useState(0);
-  const [direction, setDirection] = useState(0);
-  const { getToken } = useAuth();
-  const { user: clerkUser } = useUser();
-  const [searchParams] = useSearchParams();
-  const workshopName = searchParams.get("category");
-  const carouselRef = useRef<HTMLDivElement>(null);
-  const [showErrorModal, setShowErrorModal] = useState(false);
-  const [showErrorMessage, setShowErrorMessage] = useState("");
+// const Workshopv2 = () => {
+//   const [selectedCategory, setSelectedCategory] = useState<string>("");
+//   const [selectedCategoryIndex, setSelectedCategoryIndex] = useState<number>(0);
+//   const [selectedWorkshopIndex, setSelectedWorkshopIndex] = useState<number>(0);
+//   const [categories, setCategories] = useState<WorkshopCategory[]>([]);
+//   const [loading, setLoading] = useState(true);
+//   const [showEnquiryModal, setShowEnquiryModal] = useState(false);
+//   const [showRegistrationModal, setShowRegistrationModal] = useState(false);
+//   const [enquiryMessage, setEnquiryMessage] = useState("");
+//   const [enquiryEmail, setEnquiryEmail] = useState("");
+//   const [enquiryName, setEnquiryName] = useState("");
+//   const [expandedIndex, setExpandedIndex] = useState<number>(0);
+//   const [user, setUser] = useState<any>();
+//   const [currentSlide, setCurrentSlide] = useState(0);
+//   const [direction, setDirection] = useState(0);
+//   const { getToken } = useAuth();
+//   const { user: clerkUser } = useUser();
+//   const [searchParams] = useSearchParams();
+//   const workshopName = searchParams.get("category");
+//   const carouselRef = useRef<HTMLDivElement>(null);
+//   const [showErrorModal, setShowErrorModal] = useState(false);
+//   const [showErrorMessage, setShowErrorMessage] = useState("");
 
-  const workshopRef = useRef<HTMLDivElement | null>(null);
+//   const workshopRef = useRef<HTMLDivElement | null>(null);
 
-  const [formData, setFormData] = useState({
-    firstname: "",
-    lastname: "",
-    email: "",
-    phone: "",
-    message: "",
-    workshop: "",
-    ageCategory: "",
-    doubt: "",
-  });
+//   const [formData, setFormData] = useState({
+//     firstname: "",
+//     lastname: "",
+//     email: "",
+//     phone: "",
+//     message: "",
+//     workshop: "",
+//     ageCategory: "",
+//     doubt: "",
+//   });
 
-  console.log(currentSlide);
+//   console.log(currentSlide);
 
-  useEffect(() => {
-    setEnquiryEmail(user?.email || "");
-    setEnquiryName(user?.name || "");
-  }, [user]);
+//   useEffect(() => {
+//     setEnquiryEmail(user?.email || "");
+//     setEnquiryName(user?.name || "");
+//   }, [user]);
 
-  const scrollDownWorkshop = () => {
-    if (!workshopRef?.current) return;
-    workshopRef.current.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
-    });
-  };
+//   const scrollDownWorkshop = () => {
+//     if (!workshopRef?.current) return;
+//     workshopRef.current.scrollIntoView({
+//       behavior: "smooth",
+//       block: "start",
+//     });
+//   };
 
-  const fetchWorkshops = useCallback(async () => {
-    try {
-      const token = await getToken();
-      setLoading(true);
-      const response = await axios.get(
-        `${import.meta.env.VITE_PROD_URL}/workshop/all`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
+//   const fetchWorkshops = useCallback(async () => {
+//     try {
+//       const token = await getToken();
+//       setLoading(true);
+//       const response = await axios.get(
+//         `${import.meta.env.VITE_PROD_URL}/workshop/all`,
+//         {
+//           headers: {
+//             Authorization: `Bearer ${token}`,
+//           },
+//         },
+//       );
 
-      const fetchedCategories = response.data.data as WorkshopCategory[];
-      setCategories(fetchedCategories);
+//       const fetchedCategories = response.data.data as WorkshopCategory[];
+//       setCategories(fetchedCategories);
 
-      if (
-        fetchedCategories.length > 0 &&
-        fetchedCategories[0].workshops.length > 0
-      ) {
-        let initialCategoryIndex = 0;
-        let initialWorkshopIndex = 0;
-        let initialWorkshopName =
-          fetchedCategories[0].workshops[0].workshopName;
+//       if (
+//         fetchedCategories.length > 0 &&
+//         fetchedCategories[0].workshops.length > 0
+//       ) {
+//         let initialCategoryIndex = 0;
+//         let initialWorkshopIndex = 0;
+//         let initialWorkshopName =
+//           fetchedCategories[0].workshops[0].workshopName;
 
-        if (workshopName) {
-          for (let i = 0; i < fetchedCategories.length; i++) {
-            const workshopIndex = fetchedCategories[i].workshops.findIndex(
-              (w) => w.workshopName === workshopName,
-            );
-            if (workshopIndex !== -1) {
-              initialCategoryIndex = i;
-              initialWorkshopIndex = workshopIndex;
-              initialWorkshopName =
-                fetchedCategories[i].workshops[workshopIndex].workshopName;
-              break;
-            }
-          }
-        }
+//         if (workshopName) {
+//           for (let i = 0; i < fetchedCategories.length; i++) {
+//             const workshopIndex = fetchedCategories[i].workshops.findIndex(
+//               (w) => w.workshopName === workshopName,
+//             );
+//             if (workshopIndex !== -1) {
+//               initialCategoryIndex = i;
+//               initialWorkshopIndex = workshopIndex;
+//               initialWorkshopName =
+//                 fetchedCategories[i].workshops[workshopIndex].workshopName;
+//               break;
+//             }
+//           }
+//         }
 
-        setSelectedCategory(initialWorkshopName);
-        setSelectedCategoryIndex(initialCategoryIndex);
-        setSelectedWorkshopIndex(initialWorkshopIndex);
-        setCurrentSlide(initialCategoryIndex);
-        setFormData((prev) => ({
-          ...prev,
-          workshop: initialWorkshopName,
-          ageCategory:
-            fetchedCategories[initialCategoryIndex].workshops[
-              initialWorkshopIndex
-            ]?.ageGroups[0]?.ageRange || "",
-        }));
-      } else {
-        setSelectedCategory("");
-        setSelectedCategoryIndex(0);
-        setSelectedWorkshopIndex(0);
-        setCurrentSlide(0);
-        setFormData((prev) => ({
-          ...prev,
-          workshop: "",
-          ageCategory: "",
-        }));
-        toast.error("No workshops available");
-      }
-    } catch (error) {
-      console.error("Error fetching workshops:", error);
-      toast.error("Failed to fetch workshops");
-    } finally {
-      setLoading(false);
-    }
-  }, [workshopName]);
+//         setSelectedCategory(initialWorkshopName);
+//         setSelectedCategoryIndex(initialCategoryIndex);
+//         setSelectedWorkshopIndex(initialWorkshopIndex);
+//         setCurrentSlide(initialCategoryIndex);
+//         setFormData((prev) => ({
+//           ...prev,
+//           workshop: initialWorkshopName,
+//           ageCategory:
+//             fetchedCategories[initialCategoryIndex].workshops[
+//               initialWorkshopIndex
+//             ]?.ageGroups[0]?.ageRange || "",
+//         }));
+//       } else {
+//         setSelectedCategory("");
+//         setSelectedCategoryIndex(0);
+//         setSelectedWorkshopIndex(0);
+//         setCurrentSlide(0);
+//         setFormData((prev) => ({
+//           ...prev,
+//           workshop: "",
+//           ageCategory: "",
+//         }));
+//         toast.error("No workshops available");
+//       }
+//     } catch (error) {
+//       console.error("Error fetching workshops:", error);
+//       toast.error("Failed to fetch workshops");
+//     } finally {
+//       setLoading(false);
+//     }
+//   }, [workshopName]);
 
-  const fetchUser = useCallback(async () => {
-    try {
-      const token = await getToken();
-      if (!clerkUser?.id || !token) {
-        return null;
-      }
-      const response = await axios.get(
-        `${import.meta.env.VITE_PROD_URL}/user/user/${clerkUser?.id}`,
-        {
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
-      if (response.status === 200) {
-        return response.data.data;
-      } else {
-        toast.error("Failed to fetch user data");
-        return null;
-      }
-    } catch (error) {
-      console.error("Error fetching user data:", error);
-      toast.error("Failed to fetch user data");
-      return null;
-    }
-  }, [getToken, clerkUser]);
+//   const fetchUser = useCallback(async () => {
+//     try {
+//       const token = await getToken();
+//       if (!clerkUser?.id || !token) {
+//         return null;
+//       }
+//       const response = await axios.get(
+//         `${import.meta.env.VITE_PROD_URL}/user/user/${clerkUser?.id}`,
+//         {
+//           headers: {
+//             "Content-Type": "application/json",
+//             Authorization: `Bearer ${token}`,
+//           },
+//         },
+//       );
+//       if (response.status === 200) {
+//         return response.data.data;
+//       } else {
+//         toast.error("Failed to fetch user data");
+//         return null;
+//       }
+//     } catch (error) {
+//       console.error("Error fetching user data:", error);
+//       toast.error("Failed to fetch user data");
+//       return null;
+//     }
+//   }, [getToken, clerkUser]);
 
-  useEffect(() => {
-    fetchWorkshops();
-  }, [fetchWorkshops]);
+//   useEffect(() => {
+//     fetchWorkshops();
+//   }, [fetchWorkshops]);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      const userData = await fetchUser();
-      if (userData) {
-        setUser(userData);
-        setFormData((prev) => ({
-          ...prev,
-          firstname: userData?.name?.split(" ")[0] || "",
-          lastname: userData?.name?.split(" ")[1] || "",
-          email: userData?.email || "",
-          phone: userData?.phoneNumber || "",
-        }));
-      }
-    };
-    fetchData();
-  }, [fetchUser, clerkUser]);
+//   useEffect(() => {
+//     const fetchData = async () => {
+//       const userData = await fetchUser();
+//       if (userData) {
+//         setUser(userData);
+//         setFormData((prev) => ({
+//           ...prev,
+//           firstname: userData?.name?.split(" ")[0] || "",
+//           lastname: userData?.name?.split(" ")[1] || "",
+//           email: userData?.email || "",
+//           phone: userData?.phoneNumber || "",
+//         }));
+//       }
+//     };
+//     fetchData();
+//   }, [fetchUser, clerkUser]);
 
-  useEffect(() => {
-    if (workshopName && categories.length > 0 && carouselRef.current) {
-      let found = false;
-      for (let i = 0; i < categories.length; i++) {
-        const workshopIndex = categories[i].workshops.findIndex(
-          (w) => w.workshopName === workshopName,
-        );
-        if (workshopIndex !== -1) {
-          setSelectedCategoryIndex(i);
-          setSelectedWorkshopIndex(workshopIndex);
-          setSelectedCategory(
-            categories[i].workshops[workshopIndex].workshopName,
-          );
-          setCurrentSlide(i);
-          carouselRef.current.scrollIntoView({ behavior: "smooth" });
-          found = true;
-          break;
-        }
-      }
-      if (
-        !found &&
-        categories.length > 0 &&
-        categories[0].workshops.length > 0
-      ) {
-        setSelectedCategory(categories[0].workshops[0].workshopName);
-        setSelectedCategoryIndex(0);
-        setSelectedWorkshopIndex(0);
-        setCurrentSlide(0);
-      }
-    }
-  }, [workshopName, categories]);
+//   useEffect(() => {
+//     if (workshopName && categories.length > 0 && carouselRef.current) {
+//       let found = false;
+//       for (let i = 0; i < categories.length; i++) {
+//         const workshopIndex = categories[i].workshops.findIndex(
+//           (w) => w.workshopName === workshopName,
+//         );
+//         if (workshopIndex !== -1) {
+//           setSelectedCategoryIndex(i);
+//           setSelectedWorkshopIndex(workshopIndex);
+//           setSelectedCategory(
+//             categories[i].workshops[workshopIndex].workshopName,
+//           );
+//           setCurrentSlide(i);
+//           carouselRef.current.scrollIntoView({ behavior: "smooth" });
+//           found = true;
+//           break;
+//         }
+//       }
+//       if (
+//         !found &&
+//         categories.length > 0 &&
+//         categories[0].workshops.length > 0
+//       ) {
+//         setSelectedCategory(categories[0].workshops[0].workshopName);
+//         setSelectedCategoryIndex(0);
+//         setSelectedWorkshopIndex(0);
+//         setCurrentSlide(0);
+//       }
+//     }
+//   }, [workshopName, categories]);
 
-  // const handleFormChange = (
-  //   e: React.ChangeEvent<
-  //     HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-  //   >,
-  // ) => {
-  //   const { name, value } = e.target;
-  //   setFormData((prev) => ({
-  //     ...prev,
-  //     [name]: value,
-  //   }));
-  // };
+//   // const handleFormChange = (
+//   //   e: React.ChangeEvent<
+//   //     HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+//   //   >,
+//   // ) => {
+//   //   const { name, value } = e.target;
+//   //   setFormData((prev) => ({
+//   //     ...prev,
+//   //     [name]: value,
+//   //   }));
+//   // };
 
-  // const handleSelectedCategory = (
-  //   category: string,
-  //   categoryIndex: number,
-  //   workshopIndex: number,
-  // ) => {
-  //   setSelectedCategory(category);
-  //   setSelectedCategoryIndex(categoryIndex);
-  //   setSelectedWorkshopIndex(workshopIndex);
-  //   setCurrentSlide(categoryIndex);
-  //   const selectedWorkshop =
-  //     categories[categoryIndex]?.workshops[workshopIndex];
-  //   setFormData((prev) => ({
-  //     ...prev,
-  //     workshop: category,
-  //     ageCategory: selectedWorkshop?.ageGroups[0]?.ageRange || "",
-  //   }));
-  // };
+//   // const handleSelectedCategory = (
+//   //   category: string,
+//   //   categoryIndex: number,
+//   //   workshopIndex: number,
+//   // ) => {
+//   //   setSelectedCategory(category);
+//   //   setSelectedCategoryIndex(categoryIndex);
+//   //   setSelectedWorkshopIndex(workshopIndex);
+//   //   setCurrentSlide(categoryIndex);
+//   //   const selectedWorkshop =
+//   //     categories[categoryIndex]?.workshops[workshopIndex];
+//   //   setFormData((prev) => ({
+//   //     ...prev,
+//   //     workshop: category,
+//   //     ageCategory: selectedWorkshop?.ageGroups[0]?.ageRange || "",
+//   //   }));
+//   // };
 
-  // const handleRegisterationForm = async (e: React.FormEvent) => {
-  //   e.preventDefault();
-  //   const token = await getToken();
-  //   if (formData.message.length < 50) {
-  //     toast.error("Message must be at least 50 characters long");
-  //     return;
-  //   }
-  //   try {
-  //     const workshopRegistrationResponse = await axios.post(
-  //       `${import.meta.env.VITE_PROD_URL}/workshop/submit-form`,
-  //       formData,
-  //       {
-  //         headers: {
-  //           Authorization: `Bearer ${token}`,
-  //         },
-  //       },
-  //     );
-  //     if (workshopRegistrationResponse.status === 200) {
-  //       setShowRegistrationModal(true);
-  //       setFormData({
-  //         firstname: user?.name?.split(" ")[0] || "",
-  //         lastname: user?.name?.split(" ")[1] || "",
-  //         email: user?.email || "",
-  //         phone: user?.phoneNumber || 0,
-  //         message: "",
-  //         workshop: categories[0]?.workshops[0]?.workshopName || "",
-  //         ageCategory:
-  //           categories[0]?.workshops[0]?.ageGroups[0]?.ageRange || "",
-  //         doubt: "",
-  //       });
-  //     } else {
-  //       toast.error("Registration Failed");
-  //     }
-  //   } catch (error) {
-  //     console.error("Registration error:", error);
-  //     toast.error("Registration Failed");
-  //   }
-  // };
+//   // const handleRegisterationForm = async (e: React.FormEvent) => {
+//   //   e.preventDefault();
+//   //   const token = await getToken();
+//   //   if (formData.message.length < 50) {
+//   //     toast.error("Message must be at least 50 characters long");
+//   //     return;
+//   //   }
+//   //   try {
+//   //     const workshopRegistrationResponse = await axios.post(
+//   //       `${import.meta.env.VITE_PROD_URL}/workshop/submit-form`,
+//   //       formData,
+//   //       {
+//   //         headers: {
+//   //           Authorization: `Bearer ${token}`,
+//   //         },
+//   //       },
+//   //     );
+//   //     if (workshopRegistrationResponse.status === 200) {
+//   //       setShowRegistrationModal(true);
+//   //       setFormData({
+//   //         firstname: user?.name?.split(" ")[0] || "",
+//   //         lastname: user?.name?.split(" ")[1] || "",
+//   //         email: user?.email || "",
+//   //         phone: user?.phoneNumber || 0,
+//   //         message: "",
+//   //         workshop: categories[0]?.workshops[0]?.workshopName || "",
+//   //         ageCategory:
+//   //           categories[0]?.workshops[0]?.ageGroups[0]?.ageRange || "",
+//   //         doubt: "",
+//   //       });
+//   //     } else {
+//   //       toast.error("Registration Failed");
+//   //     }
+//   //   } catch (error) {
+//   //     console.error("Registration error:", error);
+//   //     toast.error("Registration Failed");
+//   //   }
+//   // };
 
-  const handleDoubtSubmission = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+//   const handleDoubtSubmission = async (e: React.FormEvent<HTMLFormElement>) => {
+//     e.preventDefault();
 
-    if (enquiryMessage.trim().length < 50) {
-      setShowErrorModal(true);
-      setShowErrorMessage("Message must be at least 50 characters long.");
-      return;
-    }
+//     if (enquiryMessage.trim().length < 50) {
+//       setShowErrorModal(true);
+//       setShowErrorMessage("Message must be at least 50 characters long.");
+//       return;
+//     }
 
-    try {
-      const queryResponse = await axios.post(
-        `${import.meta.env.VITE_PROD_URL}/query`,
-        {
-          message: enquiryMessage,
-          name: enquiryName,
-          email: enquiryEmail,
-          queryType: "workshop",
-        },
-      );
-      if (queryResponse.status === 201) {
-        setEnquiryMessage("");
-        setShowEnquiryModal(true);
-      }
-    } catch (error: any) {
-      setEnquiryMessage("");
-      setShowErrorModal(true);
-      setShowErrorMessage(
-        error?.response?.data?.message || "Failed to submit message",
-      );
-    }
-  };
+//     try {
+//       const queryResponse = await axios.post(
+//         `${import.meta.env.VITE_PROD_URL}/query`,
+//         {
+//           message: enquiryMessage,
+//           name: enquiryName,
+//           email: enquiryEmail,
+//           queryType: "workshop",
+//         },
+//       );
+//       if (queryResponse.status === 201) {
+//         setEnquiryMessage("");
+//         setShowEnquiryModal(true);
+//       }
+//     } catch (error: any) {
+//       setEnquiryMessage("");
+//       setShowErrorModal(true);
+//       setShowErrorMessage(
+//         error?.response?.data?.message || "Failed to submit message",
+//       );
+//     }
+//   };
 
-  const fadeInUp = {
-    hidden: { opacity: 0, y: 50 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: {
-        duration: 0.6,
-        ease: "easeOut",
-      },
-    },
-  };
+//   const fadeInUp = {
+//     hidden: { opacity: 0, y: 50 },
+//     visible: {
+//       opacity: 1,
+//       y: 0,
+//       transition: {
+//         duration: 0.6,
+//         ease: "easeOut",
+//       },
+//     },
+//   };
 
-  const fadeIn = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        duration: 0.8,
-      },
-    },
-  };
+//   const fadeIn = {
+//     hidden: { opacity: 0 },
+//     visible: {
+//       opacity: 1,
+//       transition: {
+//         duration: 0.8,
+//       },
+//     },
+//   };
 
-  const staggerContainer = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.2,
-        delayChildren: 0.1,
-      },
-    },
-  };
+//   const staggerContainer = {
+//     hidden: { opacity: 0 },
+//     visible: {
+//       opacity: 1,
+//       transition: {
+//         staggerChildren: 0.2,
+//         delayChildren: 0.1,
+//       },
+//     },
+//   };
 
-  const scaleIn = {
-    hidden: { opacity: 0, scale: 0.8 },
-    visible: {
-      opacity: 1,
-      scale: 1,
-      transition: {
-        duration: 0.6,
-        ease: "easeOut",
-      },
-    },
-  };
+//   const scaleIn = {
+//     hidden: { opacity: 0, scale: 0.8 },
+//     visible: {
+//       opacity: 1,
+//       scale: 1,
+//       transition: {
+//         duration: 0.6,
+//         ease: "easeOut",
+//       },
+//     },
+//   };
 
-  // const [registerRef, registerInView] = useInView({
-  //   threshold: 0.2,
-  //   triggerOnce: true,
-  // });
-  const [faqRef, faqInView] = useInView({ threshold: 0.2, triggerOnce: true });
+//   // const [registerRef, registerInView] = useInView({
+//   //   threshold: 0.2,
+//   //   triggerOnce: true,
+//   // });
+//   const [faqRef, faqInView] = useInView({ threshold: 0.2, triggerOnce: true });
 
-  if (loading) {
-    return (
-      <div
-        className="min-h-screen bg-[#FFF8E7] flex items-center justify-center"
-        style={halftone}
-      >
-        <div className={`${panelClass} text-center px-10 py-8`}>
-          <motion.div
-            animate={{ rotate: 360 }}
-            transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
-            className="w-16 h-16 border-4 border-[#1a1a1a]/20 border-t-[#FFAA15] rounded-full mx-auto mb-4"
-          />
-          <h2 className="text-3xl luckiest-guy-regular tracking-wider text-[#1a1a1a]">
-            Loading Workshops...
-          </h2>
-          <p className="text-gray-700 mt-2">
-            Preparing amazing content for you
-          </p>
-        </div>
-      </div>
-    );
-  }
+//   if (loading) {
+//     return (
+//       <div
+//         className="min-h-screen bg-[#FFF8E7] flex items-center justify-center"
+//         style={halftone}
+//       >
+//         <div className={`${panelClass} text-center px-10 py-8`}>
+//           <motion.div
+//             animate={{ rotate: 360 }}
+//             transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+//             className="w-16 h-16 border-4 border-[#1a1a1a]/20 border-t-[#FFAA15] rounded-full mx-auto mb-4"
+//           />
+//           <h2 className="text-3xl luckiest-guy-regular tracking-wider text-[#1a1a1a]">
+//             Loading Workshops...
+//           </h2>
+//           <p className="text-gray-700 mt-2">
+//             Preparing amazing content for you
+//           </p>
+//         </div>
+//       </div>
+//     );
+//   }
 
-  if (
-    categories.length === 0 ||
-    categories.every((category) => category.workshops.length === 0)
-  ) {
-    return (
-      <div
-        className="min-h-screen bg-[#FFF8E7] flex items-center justify-center p-4"
-        style={halftone}
-      >
-        <div className={`${panelClass} text-center px-10 py-8`}>
-          <h2 className="text-3xl luckiest-guy-regular tracking-wider text-[#1a1a1a]">
-            No Workshops Available
-          </h2>
-          <p className="text-gray-700 mt-2">
-            Please check back later for available workshops.
-          </p>
-        </div>
-      </div>
-    );
-  }
+//   if (
+//     categories.length === 0 ||
+//     categories.every((category) => category.workshops.length === 0)
+//   ) {
+//     return (
+//       <div
+//         className="min-h-screen bg-[#FFF8E7] flex items-center justify-center p-4"
+//         style={halftone}
+//       >
+//         <div className={`${panelClass} text-center px-10 py-8`}>
+//           <h2 className="text-3xl luckiest-guy-regular tracking-wider text-[#1a1a1a]">
+//             No Workshops Available
+//           </h2>
+//           <p className="text-gray-700 mt-2">
+//             Please check back later for available workshops.
+//           </p>
+//         </div>
+//       </div>
+//     );
+//   }
 
-  // const selectedWorkshop =
-  //   categories[selectedCategoryIndex]?.workshops[selectedWorkshopIndex];
+//   // const selectedWorkshop =
+//   //   categories[selectedCategoryIndex]?.workshops[selectedWorkshopIndex];
 
-  return (
-    <>
-      {/* Banner */}
-      <WorkshopBanner scrollDownWorkshop={scrollDownWorkshop} />
-      <div className="">
-        <AboutWorkshop categories={categories} />
+//   return (
+//     <>
+//       {/* Banner */}
+//       <WorkshopBanner scrollDownWorkshop={scrollDownWorkshop} />
+//       <div className="">
+//         <AboutWorkshop categories={categories} />
 
-        {/* Workshop Carousel */}
-        <div ref={carouselRef} className="mt-10">
-          <WorkshopInfoCarousel
-            workshopRef={workshopRef}
-            categories={categories}
-            currentCategoryIndex={selectedCategoryIndex}
-            currentWorkshopIndex={selectedWorkshopIndex}
-            setCurrentCategoryIndex={setSelectedCategoryIndex}
-            setCurrentWorkshopIndex={setSelectedWorkshopIndex}
-            direction={direction}
-            setDirection={setDirection}
-          />
-        </div>
-        {/* <WorkshopPlans /> */}
+//         {/* Workshop Carousel */}
+//         <div ref={carouselRef} className="mt-10">
+//           <WorkshopInfoCarousel
+//             workshopRef={workshopRef}
+//             categories={categories}
+//             currentCategoryIndex={selectedCategoryIndex}
+//             currentWorkshopIndex={selectedWorkshopIndex}
+//             setCurrentCategoryIndex={setSelectedCategoryIndex}
+//             setCurrentWorkshopIndex={setSelectedWorkshopIndex}
+//             direction={direction}
+//             setDirection={setDirection}
+//           />
+//         </div>
+//         {/* <WorkshopPlans /> */}
 
-        {/* Registration */}
-        {/* <motion.div
-          ref={registerRef}
-          initial="hidden"
-          animate={registerInView ? "visible" : "hidden"}
-          variants={fadeIn}
-          className="p-4 md:py-12 bg-orange-400 flex flex-col md:flex-row justify-center border-y-4 border-[#1a1a1a]"
-          style={halftone}
-        >
-          <motion.div className="flex flex-col flex-1 h-full">
-            <h2 className="pt-4 text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-semibold text-center luckiest-guy-regular text-black [-webkit-text-stroke:_2px_white] [text-shadow:4px_4px_0_#1a1a1a] w-[90%] mx-auto tracking-widest">
-              REGISTER FOR OUR WORKSHOPS HERE
-            </h2>
+//         {/* Registration */}
+//         {/* <motion.div
+//           ref={registerRef}
+//           initial="hidden"
+//           animate={registerInView ? "visible" : "hidden"}
+//           variants={fadeIn}
+//           className="p-4 md:py-12 bg-orange-400 flex flex-col md:flex-row justify-center border-y-4 border-[#1a1a1a]"
+//           style={halftone}
+//         >
+//           <motion.div className="flex flex-col flex-1 h-full">
+//             <h2 className="pt-4 text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-semibold text-center luckiest-guy-regular text-black [-webkit-text-stroke:_2px_white] [text-shadow:4px_4px_0_#1a1a1a] w-[90%] mx-auto tracking-widest">
+//               REGISTER FOR OUR WORKSHOPS HERE
+//             </h2>
 
-            <figure className="flex items-center justify-center flex-1">
-              <motion.img
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={
-                  registerInView
-                    ? { opacity: 1, scale: 1 }
-                    : { opacity: 0, scale: 0.8 }
-                }
-                transition={{ duration: 0.6, delay: 0.2 }}
-                src="/assets/workshopv2/workshop-registration.png"
-                alt=""
-                className="object-cover lg:w-[50%]"
-              />
-            </figure>
-          </motion.div>
+//             <figure className="flex items-center justify-center flex-1">
+//               <motion.img
+//                 initial={{ opacity: 0, scale: 0.8 }}
+//                 animate={
+//                   registerInView
+//                     ? { opacity: 1, scale: 1 }
+//                     : { opacity: 0, scale: 0.8 }
+//                 }
+//                 transition={{ duration: 0.6, delay: 0.2 }}
+//                 src="/assets/workshopv2/workshop-registration.png"
+//                 alt=""
+//                 className="object-cover lg:w-[50%]"
+//               />
+//             </figure>
+//           </motion.div>
 
-          <motion.div variants={fadeInUp} className="flex-1 h-full ">
-            <motion.div
-              variants={scaleIn}
-              className="items-start justify-start flex-1 h-full px-2 md:px-6 lg:px-16 xl:px-24"
-            >
-              <form
-                className={`${panelClass} flex flex-col visible w-full h-full gap-4 p-5 md:p-7`}
-                onSubmit={handleRegisterationForm}
-              >
-                <div className="box-border space-y-4 lg:space-y-0 lg:flex gap-4">
-                  <div className="flex-1">
-                    <label htmlFor="firstname" className={labelClass}>
-                      First Name
-                    </label>
-                    <input
-                      type="text"
-                      id="firstname"
-                      placeholder="first name"
-                      className={`${inputClass} mt-1`}
-                      onChange={handleFormChange}
-                      name="firstname"
-                      value={formData.firstname}
-                    />
-                  </div>
-                  <div className="flex-1">
-                    <label htmlFor="lastname" className={labelClass}>
-                      Last Name
-                    </label>
-                    <input
-                      type="text"
-                      id="lastname"
-                      placeholder="last name"
-                      className={`${inputClass} mt-1`}
-                      onChange={handleFormChange}
-                      name="lastname"
-                      value={formData.lastname}
-                    />
-                  </div>
-                </div>
-                <div className="box-border space-y-4 lg:space-y-0 lg:flex gap-4">
-                  <div className="flex-1">
-                    <label htmlFor="email" className={labelClass}>
-                      Email
-                    </label>
-                    <input
-                      type="email"
-                      id="email"
-                      placeholder="email"
-                      className={`${inputClass} mt-1`}
-                      onChange={handleFormChange}
-                      name="email"
-                      value={formData.email}
-                    />
-                  </div>
-                  <div className="flex-1">
-                    <label htmlFor="phone" className={labelClass}>
-                      Phone
-                    </label>
-                    <input
-                      type="text"
-                      id="phone"
-                      placeholder="phone"
-                      className={`${inputClass} mt-1`}
-                      onChange={handleFormChange}
-                      name="phone"
-                      value={formData.phone}
-                    />
-                  </div>
-                </div>
-                <div className="flex-1">
-                  <label htmlFor="ageCategory" className={labelClass}>
-                    Select Age Category
-                  </label>
-                  <select
-                    name="ageCategory"
-                    id="ageCategory"
-                    value={formData.ageCategory}
-                    onChange={handleFormChange}
-                    className={`${inputClass} mt-1 disabled:opacity-60`}
-                    disabled={!selectedWorkshop?.ageGroups.length}
-                  >
-                    {selectedWorkshop?.ageGroups.length ? (
-                      selectedWorkshop.ageGroups.map((group, index) => (
-                        <option key={index} value={group.ageRange}>
-                          Age {group.ageRange}
-                        </option>
-                      ))
-                    ) : (
-                      <option value="">No age groups available</option>
-                    )}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="message" className={labelClass}>
-                    Message
-                  </label>
-                  <textarea
-                    name="message"
-                    id="message"
-                    rows={4}
-                    placeholder="message"
-                    className={`${inputClass} mt-1`}
-                    onChange={handleFormChange}
-                    value={formData.message}
-                  ></textarea>
-                </div>
-                <fieldset className="flex-1">
-                  <legend className={labelClass}>Select Workshop</legend>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
-                    {categories.map((category, catIndex) =>
-                      category.workshops.map((workshop, workshopIndex) => {
-                        const isSelected =
-                          selectedCategory === workshop.workshopName;
-                        return (
-                          <label
-                            key={`${catIndex}-${workshopIndex}`}
-                            className={`flex items-center gap-2 px-3 py-2 rounded-lg border-2 border-[#1a1a1a] cursor-pointer transition-all duration-150 ${
-                              isSelected
-                                ? "bg-[#FFAA15] shadow-[1px_1px_0_0_#1a1a1a] translate-x-[2px] translate-y-[2px]"
-                                : "bg-white shadow-[3px_3px_0_0_#1a1a1a] hover:bg-[#FFF1CC]"
-                            }`}
-                          >
-                            <input
-                              type="radio"
-                              name="category"
-                              value={workshop.workshopName}
-                              checked={isSelected}
-                              onChange={() =>
-                                handleSelectedCategory(
-                                  workshop.workshopName,
-                                  catIndex,
-                                  workshopIndex,
-                                )
-                              }
-                              className="w-4 h-4 accent-[#1a1a1a]"
-                            />
-                            <span className="font-medium text-[#1a1a1a]">
-                              {workshop.workshopName}
-                            </span>
-                          </label>
-                        );
-                      }),
-                    )}
-                  </div>
-                </fieldset>
+//           <motion.div variants={fadeInUp} className="flex-1 h-full ">
+//             <motion.div
+//               variants={scaleIn}
+//               className="items-start justify-start flex-1 h-full px-2 md:px-6 lg:px-16 xl:px-24"
+//             >
+//               <form
+//                 className={`${panelClass} flex flex-col visible w-full h-full gap-4 p-5 md:p-7`}
+//                 onSubmit={handleRegisterationForm}
+//               >
+//                 <div className="box-border space-y-4 lg:space-y-0 lg:flex gap-4">
+//                   <div className="flex-1">
+//                     <label htmlFor="firstname" className={labelClass}>
+//                       First Name
+//                     </label>
+//                     <input
+//                       type="text"
+//                       id="firstname"
+//                       placeholder="first name"
+//                       className={`${inputClass} mt-1`}
+//                       onChange={handleFormChange}
+//                       name="firstname"
+//                       value={formData.firstname}
+//                     />
+//                   </div>
+//                   <div className="flex-1">
+//                     <label htmlFor="lastname" className={labelClass}>
+//                       Last Name
+//                     </label>
+//                     <input
+//                       type="text"
+//                       id="lastname"
+//                       placeholder="last name"
+//                       className={`${inputClass} mt-1`}
+//                       onChange={handleFormChange}
+//                       name="lastname"
+//                       value={formData.lastname}
+//                     />
+//                   </div>
+//                 </div>
+//                 <div className="box-border space-y-4 lg:space-y-0 lg:flex gap-4">
+//                   <div className="flex-1">
+//                     <label htmlFor="email" className={labelClass}>
+//                       Email
+//                     </label>
+//                     <input
+//                       type="email"
+//                       id="email"
+//                       placeholder="email"
+//                       className={`${inputClass} mt-1`}
+//                       onChange={handleFormChange}
+//                       name="email"
+//                       value={formData.email}
+//                     />
+//                   </div>
+//                   <div className="flex-1">
+//                     <label htmlFor="phone" className={labelClass}>
+//                       Phone
+//                     </label>
+//                     <input
+//                       type="text"
+//                       id="phone"
+//                       placeholder="phone"
+//                       className={`${inputClass} mt-1`}
+//                       onChange={handleFormChange}
+//                       name="phone"
+//                       value={formData.phone}
+//                     />
+//                   </div>
+//                 </div>
+//                 <div className="flex-1">
+//                   <label htmlFor="ageCategory" className={labelClass}>
+//                     Select Age Category
+//                   </label>
+//                   <select
+//                     name="ageCategory"
+//                     id="ageCategory"
+//                     value={formData.ageCategory}
+//                     onChange={handleFormChange}
+//                     className={`${inputClass} mt-1 disabled:opacity-60`}
+//                     disabled={!selectedWorkshop?.ageGroups.length}
+//                   >
+//                     {selectedWorkshop?.ageGroups.length ? (
+//                       selectedWorkshop.ageGroups.map((group, index) => (
+//                         <option key={index} value={group.ageRange}>
+//                           Age {group.ageRange}
+//                         </option>
+//                       ))
+//                     ) : (
+//                       <option value="">No age groups available</option>
+//                     )}
+//                   </select>
+//                 </div>
+//                 <div>
+//                   <label htmlFor="message" className={labelClass}>
+//                     Message
+//                   </label>
+//                   <textarea
+//                     name="message"
+//                     id="message"
+//                     rows={4}
+//                     placeholder="message"
+//                     className={`${inputClass} mt-1`}
+//                     onChange={handleFormChange}
+//                     value={formData.message}
+//                   ></textarea>
+//                 </div>
+//                 <fieldset className="flex-1">
+//                   <legend className={labelClass}>Select Workshop</legend>
+//                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
+//                     {categories.map((category, catIndex) =>
+//                       category.workshops.map((workshop, workshopIndex) => {
+//                         const isSelected =
+//                           selectedCategory === workshop.workshopName;
+//                         return (
+//                           <label
+//                             key={`${catIndex}-${workshopIndex}`}
+//                             className={`flex items-center gap-2 px-3 py-2 rounded-lg border-2 border-[#1a1a1a] cursor-pointer transition-all duration-150 ${
+//                               isSelected
+//                                 ? "bg-[#FFAA15] shadow-[1px_1px_0_0_#1a1a1a] translate-x-[2px] translate-y-[2px]"
+//                                 : "bg-white shadow-[3px_3px_0_0_#1a1a1a] hover:bg-[#FFF1CC]"
+//                             }`}
+//                           >
+//                             <input
+//                               type="radio"
+//                               name="category"
+//                               value={workshop.workshopName}
+//                               checked={isSelected}
+//                               onChange={() =>
+//                                 handleSelectedCategory(
+//                                   workshop.workshopName,
+//                                   catIndex,
+//                                   workshopIndex,
+//                                 )
+//                               }
+//                               className="w-4 h-4 accent-[#1a1a1a]"
+//                             />
+//                             <span className="font-medium text-[#1a1a1a]">
+//                               {workshop.workshopName}
+//                             </span>
+//                           </label>
+//                         );
+//                       }),
+//                     )}
+//                   </div>
+//                 </fieldset>
 
-                <motion.button
-                  whileHover={{ y: -2 }}
-                  whileTap={{ x: 3, y: 3 }}
-                  type="submit"
-                  className="py-3 text-2xl tracking-widest text-[#1a1a1a] rounded-lg border-2 border-[#1a1a1a] shadow-[4px_4px_0_0_#1a1a1a] active:shadow-none luckiest-guy-regular"
-                  style={{ backgroundColor: ACCENT }}
-                >
-                  Submit
-                </motion.button>
-              </form>
-            </motion.div>
-          </motion.div>
-        </motion.div> */}
+//                 <motion.button
+//                   whileHover={{ y: -2 }}
+//                   whileTap={{ x: 3, y: 3 }}
+//                   type="submit"
+//                   className="py-3 text-2xl tracking-widest text-[#1a1a1a] rounded-lg border-2 border-[#1a1a1a] shadow-[4px_4px_0_0_#1a1a1a] active:shadow-none luckiest-guy-regular"
+//                   style={{ backgroundColor: ACCENT }}
+//                 >
+//                   Submit
+//                 </motion.button>
+//               </form>
+//             </motion.div>
+//           </motion.div>
+//         </motion.div> */}
 
-        {/* Challenges */}
-        {/* <WorkShopChallenges /> */}
+//         {/* Challenges */}
+//         {/* <WorkShopChallenges /> */}
 
-        {/* Activities */}
-        {/* <WorkshopActivities /> */}
+//         {/* Activities */}
+//         {/* <WorkshopActivities /> */}
 
-        {/* FAQ */}
-        <motion.div
-          ref={faqRef}
-          initial="hidden"
-          animate={faqInView ? "visible" : "hidden"}
-          variants={fadeIn}
-          className="p-4 md:p-8 md:px-10 lg:px-28 bg-gradient-to-b from-[#FEB977] to-[#FF942E] border-t-4 border-[#1a1a1a]"
-        >
-          <motion.h2
-            variants={fadeInUp}
-            className="pb-6 text-3xl md:text-5xl luckiest-guy-regular tracking-wider text-black [-webkit-text-stroke:_1.5px_white] [text-shadow:3px_3px_0_#1a1a1a]"
-          >
-            Frequently asked questions
-          </motion.h2>
-          <motion.div variants={fadeInUp} className="lg:flex md:gap-8">
-            <motion.div
-              variants={staggerContainer}
-              className="flex flex-col flex-1 gap-4 mb-8"
-            >
-              {WORKSHOP_FAQ.map((faq, index) => (
-                <motion.div
-                  key={faq.id}
-                  variants={fadeInUp}
-                  custom={index}
-                  whileHover={{ scale: 1.02 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  <FAQCard
-                    faq={faq}
-                    isExpanded={expandedIndex === index}
-                    color={ACCENT}
-                    onClick={() =>
-                      setExpandedIndex(index === expandedIndex ? -1 : index)
-                    }
-                  />
-                </motion.div>
-              ))}
-            </motion.div>
+//         {/* FAQ */}
+//         <motion.div
+//           ref={faqRef}
+//           initial="hidden"
+//           animate={faqInView ? "visible" : "hidden"}
+//           variants={fadeIn}
+//           className="p-4 md:p-8 md:px-10 lg:px-28 bg-gradient-to-b from-[#FEB977] to-[#FF942E] border-t-4 border-[#1a1a1a]"
+//         >
+//           <motion.h2
+//             variants={fadeInUp}
+//             className="pb-6 text-3xl md:text-5xl luckiest-guy-regular tracking-wider text-black [-webkit-text-stroke:_1.5px_white] [text-shadow:3px_3px_0_#1a1a1a]"
+//           >
+//             Frequently asked questions
+//           </motion.h2>
+//           <motion.div variants={fadeInUp} className="lg:flex md:gap-8">
+//             <motion.div
+//               variants={staggerContainer}
+//               className="flex flex-col flex-1 gap-4 mb-8"
+//             >
+//               {WORKSHOP_FAQ.map((faq, index) => (
+//                 <motion.div
+//                   key={faq.id}
+//                   variants={fadeInUp}
+//                   custom={index}
+//                   whileHover={{ scale: 1.02 }}
+//                   transition={{ duration: 0.2 }}
+//                 >
+//                   <FAQCard
+//                     faq={faq}
+//                     isExpanded={expandedIndex === index}
+//                     color={ACCENT}
+//                     onClick={() =>
+//                       setExpandedIndex(index === expandedIndex ? -1 : index)
+//                     }
+//                   />
+//                 </motion.div>
+//               ))}
+//             </motion.div>
 
-            <motion.div
-              variants={scaleIn}
-              className={`${panelClass} flex flex-col flex-1 gap-4 p-4 md:p-6 text-center md:mb-8 self-start`}
-            >
-              <div className="md:px-4 lg:px-8 mx-auto w-full">
-                <div className="flex items-center justify-center py-2 md:pb-6">
-                  <motion.div
-                    whileHover={{ scale: 1.1 }}
-                    transition={{ duration: 0.3 }}
-                    className="flex items-center justify-center w-16 h-16 rounded-full border-2 border-[#1a1a1a] shadow-[3px_3px_0_0_#1a1a1a]"
-                    style={{ backgroundColor: ACCENT }}
-                  >
-                    <BiSolidMessage className="text-4xl text-[#1a1a1a]" />
-                  </motion.div>
-                </div>
-                <div>
-                  <h3 className="text-2xl md:text-4xl luckiest-guy-regular tracking-wider text-[#1a1a1a] md:pb-4">
-                    Have Doubts? We are here to help you!
-                  </h3>
-                  <p className="pt-2 pb-2 text-gray-700 md:text-xl md:pb-6">
-                    Contact us for additional help regarding your workshop or
-                    purchase made on this platform, We will help you!
-                  </p>
-                </div>
-                <div>
-                  <form
-                    className="flex flex-col w-full gap-4"
-                    onSubmit={(e) => handleDoubtSubmission(e)}
-                  >
-                    <div className="flex flex-col sm:flex-row gap-4">
-                      <input
-                        type="text"
-                        name="name"
-                        id="name"
-                        placeholder="Your Name"
-                        value={enquiryName}
-                        onChange={(e) => setEnquiryName(e.target.value)}
-                        className={inputClass}
-                        required
-                      />
-                      <input
-                        type="email"
-                        name="email"
-                        id="enquiry-email"
-                        value={enquiryEmail}
-                        onChange={(e) => setEnquiryEmail(e.target.value)}
-                        placeholder="Your Email"
-                        className={inputClass}
-                        required
-                      />
-                    </div>
-                    <textarea
-                      required
-                      name="doubt"
-                      id="doubt"
-                      rows={4}
-                      value={enquiryMessage}
-                      onChange={(e) => setEnquiryMessage(e.target.value)}
-                      placeholder="Enter your doubt here"
-                      className={inputClass}
-                    ></textarea>
-                    <motion.button
-                      whileHover={{ y: -2 }}
-                      whileTap={{ x: 3, y: 3 }}
-                      className="w-full py-3 mt-2 text-2xl tracking-widest text-[#1a1a1a] rounded-lg border-2 border-[#1a1a1a] shadow-[4px_4px_0_0_#1a1a1a] active:shadow-none luckiest-guy-regular"
-                      style={{ backgroundColor: ACCENT }}
-                      type="submit"
-                    >
-                      Submit
-                    </motion.button>
-                  </form>
-                </div>
-              </div>
-            </motion.div>
-          </motion.div>
-        </motion.div>
-      </div>
-      {showRegistrationModal && (
-        <RegirstrationModal
-          onClose={() => setShowRegistrationModal(false)}
-          isOpen={showRegistrationModal}
-          message={ModalMessage.ENQUIRY_MESSAGE}
-          regirsterFor={`${selectedCategory} (${formData.ageCategory})`}
-        />
-      )}
-      {showEnquiryModal && (
-        <EnquiryModal
-          isOpen={showEnquiryModal}
-          onClose={() => setShowEnquiryModal(false)}
-          message={ModalMessage.ENQUIRY_MESSAGE}
-        />
-      )}
+//             <motion.div
+//               variants={scaleIn}
+//               className={`${panelClass} flex flex-col flex-1 gap-4 p-4 md:p-6 text-center md:mb-8 self-start`}
+//             >
+//               <div className="md:px-4 lg:px-8 mx-auto w-full">
+//                 <div className="flex items-center justify-center py-2 md:pb-6">
+//                   <motion.div
+//                     whileHover={{ scale: 1.1 }}
+//                     transition={{ duration: 0.3 }}
+//                     className="flex items-center justify-center w-16 h-16 rounded-full border-2 border-[#1a1a1a] shadow-[3px_3px_0_0_#1a1a1a]"
+//                     style={{ backgroundColor: ACCENT }}
+//                   >
+//                     <BiSolidMessage className="text-4xl text-[#1a1a1a]" />
+//                   </motion.div>
+//                 </div>
+//                 <div>
+//                   <h3 className="text-2xl md:text-4xl luckiest-guy-regular tracking-wider text-[#1a1a1a] md:pb-4">
+//                     Have Doubts? We are here to help you!
+//                   </h3>
+//                   <p className="pt-2 pb-2 text-gray-700 md:text-xl md:pb-6">
+//                     Contact us for additional help regarding your workshop or
+//                     purchase made on this platform, We will help you!
+//                   </p>
+//                 </div>
+//                 <div>
+//                   <form
+//                     className="flex flex-col w-full gap-4"
+//                     onSubmit={(e) => handleDoubtSubmission(e)}
+//                   >
+//                     <div className="flex flex-col sm:flex-row gap-4">
+//                       <input
+//                         type="text"
+//                         name="name"
+//                         id="name"
+//                         placeholder="Your Name"
+//                         value={enquiryName}
+//                         onChange={(e) => setEnquiryName(e.target.value)}
+//                         className={inputClass}
+//                         required
+//                       />
+//                       <input
+//                         type="email"
+//                         name="email"
+//                         id="enquiry-email"
+//                         value={enquiryEmail}
+//                         onChange={(e) => setEnquiryEmail(e.target.value)}
+//                         placeholder="Your Email"
+//                         className={inputClass}
+//                         required
+//                       />
+//                     </div>
+//                     <textarea
+//                       required
+//                       name="doubt"
+//                       id="doubt"
+//                       rows={4}
+//                       value={enquiryMessage}
+//                       onChange={(e) => setEnquiryMessage(e.target.value)}
+//                       placeholder="Enter your doubt here"
+//                       className={inputClass}
+//                     ></textarea>
+//                     <motion.button
+//                       whileHover={{ y: -2 }}
+//                       whileTap={{ x: 3, y: 3 }}
+//                       className="w-full py-3 mt-2 text-2xl tracking-widest text-[#1a1a1a] rounded-lg border-2 border-[#1a1a1a] shadow-[4px_4px_0_0_#1a1a1a] active:shadow-none luckiest-guy-regular"
+//                       style={{ backgroundColor: ACCENT }}
+//                       type="submit"
+//                     >
+//                       Submit
+//                     </motion.button>
+//                   </form>
+//                 </div>
+//               </div>
+//             </motion.div>
+//           </motion.div>
+//         </motion.div>
+//       </div>
+//       {showRegistrationModal && (
+//         <RegirstrationModal
+//           onClose={() => setShowRegistrationModal(false)}
+//           isOpen={showRegistrationModal}
+//           message={ModalMessage.ENQUIRY_MESSAGE}
+//           regirsterFor={`${selectedCategory} (${formData.ageCategory})`}
+//         />
+//       )}
+//       {showEnquiryModal && (
+//         <EnquiryModal
+//           isOpen={showEnquiryModal}
+//           onClose={() => setShowEnquiryModal(false)}
+//           message={ModalMessage.ENQUIRY_MESSAGE}
+//         />
+//       )}
 
-      <ErrorModal
-        open={showErrorModal}
-        message={showErrorMessage}
-        onClose={() => setShowErrorModal(false)}
-      />
-    </>
-  );
-};
+//       <ErrorModal
+//         open={showErrorModal}
+//         message={showErrorMessage}
+//         onClose={() => setShowErrorModal(false)}
+//       />
+//     </>
+//   );
+// };
 
-export default Workshopv2;
+// export default Workshopv2;

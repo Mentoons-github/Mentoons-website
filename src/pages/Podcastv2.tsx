@@ -662,7 +662,7 @@ const Podcastv2 = () => {
             </div>
             <div className="flex-1">
               <img
-                src="/assets/podcastv2/podcast-host.png"
+                src="/assets/podcastv2/podcast-host.avif"
                 alt="Podcast host illustration"
                 className="w-full drop-shadow-[6px_6px_0_rgba(0,0,0,0.9)]"
               />

@@ -13,24 +13,6 @@ interface LinkItem {
   url: string;
 }
 
-// ---------------------------------------------------------------
-// 👉 PASTE YOUR VIDEO LINK HERE
-// Examples:
-//   "https://www.youtube.com/watch?v=XXXXXXXXXXX"
-//   "https://youtu.be/XXXXXXXXXXX"
-//   "https://yourdomain.com/videos/intro.mp4"
-// Leave empty ("") to show the placeholder.
-// // ---------------------------------------------------------------
-// const FOOTER_VIDEO_URL = "/assets/v3/footer/footerVideo.mp4";
-
-// Converts any YouTube link into an embeddable URL (returns null if not YouTube)
-// const getYouTubeEmbedUrl = (url: string): string | null => {
-//   const match = url.match(
-//     /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/,
-//   );
-//   return match ? `https://www.youtube.com/embed/${match[1]}` : null;
-// };
-
 // ---- section lookups (Products removed) ----
 const hasTitle = (title: string, key: string) =>
   title.toLowerCase().includes(key);
@@ -54,53 +36,6 @@ const comicShadow = "shadow-[3px_3px_0_#000]";
 // heading: big, bold, uppercase, underlined bar
 const comicHeading =
   "relative inline-block pb-1 text-2xl md:text-3xl tracking-[0.15em] uppercase text-black font-comic-chip drop-shadow-[2px_2px_0_rgba(255,255,255,0.7)] after:absolute after:left-0 after:bottom-0 after:h-1 after:w-full after:rounded-full after:bg-black after:content-['']";
-
-// ---- Video block (placeholder until a URL is provided) ----
-// const FooterVideo = ({
-//   url,
-//   className = "",
-// }: {
-//   url: string;
-//   className?: string;
-// }) => {
-//   const embedUrl = url ? getYouTubeEmbedUrl(url) : null;
-
-//   return (
-//     <div
-//       className={`w-full overflow-hidden bg-black border-4 border-black rounded-2xl ${comicShadow} ${className}`}
-//     >
-//       <div className="relative w-full aspect-video">
-//         {!url ? (
-//           // Placeholder
-//           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-orange-600">
-//             <MdPlayCircleFilled className="text-6xl text-white drop-shadow-[2px_2px_0_#000]" />
-//             <p className="text-lg tracking-wider text-white font-comic-chip">
-//               Video Coming Soon
-//             </p>
-//           </div>
-//         ) : embedUrl ? (
-//           // YouTube
-//           <iframe
-//             src={embedUrl}
-//             title="Mentoons footer video"
-//             className="absolute inset-0 w-full h-full"
-//             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-//             allowFullScreen
-//           />
-//         ) : (
-//           // Direct video file (mp4, webm, etc.)
-//           <video
-//             src={url}
-//             controls
-//             playsInline
-//             preload="metadata"
-//             className="absolute inset-0 object-cover w-full h-full"
-//           />
-//         )}
-//       </div>
-//     </div>
-//   );
-// };
 
 const Footer = () => {
   const location = useLocation();
@@ -200,7 +135,7 @@ const Footer = () => {
           <div
             onClick={() => handleLinkClick(linkItem)}
             key={linkItem.id}
-            className={`flex items-center justify-start gap-2 px-3 py-1.5 my-1 font-comic text-base md:text-lg font-bold leading-tight tracking-wider text-left text-black bg-white border-2 border-black rounded-full cursor-pointer ${comicShadow} transition-all duration-200 hover:-translate-y-0.5 hover:bg-yellow-300`}
+            className={`flex items-center justify-start gap-2 px-3 py-1.5 my-1 font-sans text-base md:text-lg font-bold leading-tight tracking-wider text-left text-black bg-white border-2 border-black rounded-full cursor-pointer ${comicShadow} transition-all duration-200 hover:-translate-y-0.5 hover:bg-yellow-300`}
           >
             <PiPhoneCallFill className="text-xl text-orange-600" />
             {linkItem.label}
@@ -224,15 +159,15 @@ const Footer = () => {
     <footer className="relative bg-[#FF942E] pb-8">
       {/*
         Phone (<480)      : single column
-                            1 About → 2 Contact → 3 Video → 4 QR → 5 other links → icons at bottom
+                            1 About → 2 Contact → 3 Banner → 4 QR → 5 other links → icons at bottom
         Tablet (480-1023) : 2 columns
                             row 1: About | Contact
-                            row 2: Video (left, smaller) | QR (right)
-                            row 3: Social icons (under video + QR)
+                            row 2: Banner (left, smaller) | QR (right)
+                            row 3: Social icons (under banner + QR)
                             row 4: other link sections
         Desktop (1024+)   : 4 columns in DOM order, icons at the bottom
       */}
-      <div className="relative z-10 grid gap-6 px-6 pt-8 min-[480px]:grid-cols-2 min-[480px]:items-center min-[480px]:gap-x-8 min-[480px]:gap-y-8 min-[480px]:px-8 md:gap-x-10 md:px-16 lg:grid-cols-[1fr_1.5fr_auto_auto] lg:items-start lg:gap-x-6 lg:gap-y-6">
+      <div className="relative z-10 grid gap-6 px-6 pt-8 min-[480px]:grid-cols-2 min-[480px]:items-center min-[480px]:gap-x-8 min-[480px]:gap-y-8 min-[480px]:px-8 md:gap-x-10 md:px-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)_auto_auto] lg:items-start lg:gap-x-6 lg:gap-y-6">
         {/* 1. Logo + About list directly underneath */}
         <div className="flex flex-col items-start order-1 gap-2 min-[480px]:self-start lg:order-none">
           <img
@@ -255,15 +190,30 @@ const Footer = () => {
 
         {/*
           CENTER wrapper:
-          - phone + tablet : "contents" → video and link sections become direct grid items
-          - desktop        : flex column (video on top, link sections below)
+          - phone + tablet : "contents" → banner and link sections become direct grid items
+          - desktop        : flex column (banner on top, link sections below)
         */}
-        <div className="contents lg:flex lg:flex-col lg:items-center lg:gap-6 lg:px-4">
-          {/* 3. Video: full width on phone, smaller + left on tablet */}
-          {/* <FooterVideo
-            url={FOOTER_VIDEO_URL}
-            className="order-3 max-w-xl mx-auto min-[480px]:mx-0 min-[480px]:max-w-xs min-[480px]:justify-self-start lg:order-none lg:mx-auto lg:max-w-xl lg:justify-self-auto"
-          /> */}
+        <div className="contents lg:flex lg:min-w-0 lg:self-center lg:flex-col lg:items-center lg:gap-6 lg:px-4">
+          {/* Active Listeners banner */}
+          {/* Active Listeners Banner */}
+          {/* Active Listeners Banner */}
+          <div className="order-3 flex w-full items-center justify-center lg:order-none">
+            <a
+              href="https://www.activelisteners.in/"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Visit Active Listeners website"
+              className="block w-full max-w-[220px] md:max-w-[250px] lg:max-w-[280px] cursor-pointer"
+            >
+              <img
+                src="/assets/v3/activelisteners/banner.avif"
+                alt="Active Listeners"
+                loading="lazy"
+                decoding="async"
+                className="w-full h-auto object-contain transition-transform duration-300 hover:scale-105"
+              />
+            </a>
+          </div>
 
           {/* 5. Other link sections */}
           {otherSections.length > 0 && (
@@ -282,7 +232,7 @@ const Footer = () => {
           )}
         </div>
 
-        {/* 4. QR: below the video on phone, right of the video on tablet */}
+        {/* 4. QR: below the banner on phone, right of the banner on tablet */}
         <div
           className={`flex flex-col items-center self-start order-4 p-3 mx-auto bg-orange-600 border-4 border-black rounded-2xl ${comicShadow} h-fit w-fit min-[480px]:mx-0 min-[480px]:self-center min-[480px]:justify-self-center lg:order-none lg:mx-auto lg:self-start lg:justify-self-auto`}
         >
@@ -322,7 +272,7 @@ const Footer = () => {
           )}
         </div>
 
-        {/* Social icons: tablet only, directly under video + QR */}
+        {/* Social icons: tablet only, directly under banner + QR */}
         <div className="hidden min-[480px]:order-5 min-[480px]:col-span-2 min-[480px]:block lg:hidden">
           {renderSocialIcons("lg")}
         </div>

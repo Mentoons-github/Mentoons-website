@@ -4,6 +4,7 @@ import { ReactNode } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Header from "./Header";
 import PrimaryHeader from "./primaryHeader";
+import AppShortcuts from "./appShortCuts";
 import ScrollToTopButton from "@/components/common/topUpArrow/upArrow";
 import NotificationPopup from "@/components/modals/notification";
 import GlobalProgressBar from "@/components/common/globalProgressBar";
@@ -42,6 +43,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
         </div>
         {!hideLayout && (
           <>
+            <AppShortcuts />
             <PrimaryHeader />
             <Header />
           </>

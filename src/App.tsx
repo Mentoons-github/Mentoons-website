@@ -1,6 +1,7 @@
 import { useAuth, useUser } from "@clerk/clerk-react";
 import { useEffect } from "react";
 import { Provider, useDispatch, useSelector } from "react-redux";
+import { useLocation } from "react-router-dom";
 import { Toaster } from "sonner";
 import Router from "./Routes";
 import ScrollToTop from "./components/comics/ScrollToTop";
@@ -11,6 +12,7 @@ import { getCart } from "./redux/cartSlice";
 import { AppDispatch, RootState, store } from "./redux/store";
 import { userLoggedIn } from "./redux/userSlice";
 import { SocketProvider } from "./context/adda/provider/socketProvider";
+import Snowfall from "react-snowfall";
 import {
   addNewMessage,
   updateLastMessage,
@@ -22,12 +24,15 @@ import { Message } from "./types";
 import { SubmissionModalProvider } from "./context/adda/commonModalContext";
 import attachAuthInterceptor from "./api/axiosInstance/axiosInstance";
 import { BadgeProvider } from "./context/adda/badgeContext";
+import { VideoCallProvider } from "./context/videoCallProvider";
 
 const AppContent = () => {
   const { getToken, userId, signOut, isLoaded } = useAuth();
   const { isSignedIn } = useUser();
   const dispatch = useDispatch<AppDispatch>();
   const { socket, mongoUserId } = useSocket();
+  const { pathname } = useLocation();
+  const isChatPage = pathname.startsWith("/chat");
   const currentOpenConversationId = useSelector(
     (state: RootState) => state.conversation.conversationId,
   );
@@ -97,6 +102,24 @@ const AppContent = () => {
     <>
       <ScrollToTop />
       <Router />
+      {!isChatPage && (
+        <Snowfall
+          snowflakeCount={100}
+          speed={[0.5, 1.5]}
+          wind={[-0.5, 1.5]}
+          radius={[1.5, 4]}
+          color="white"
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            width: "100vw",
+            height: "100vh",
+            zIndex: 9000,
+            pointerEvents: "none",
+          }}
+        />
+      )}
       <Toaster position="top-right" closeButton richColors />
       <RewardIntegrations />
       <DailyLoginReward />
@@ -110,11 +133,13 @@ const App = () => {
       <BadgeProvider>
         {" "}
         <SocketProvider>
-          <RewardsProvider>
-            <SubmissionModalProvider>
-              <AppContent />
-            </SubmissionModalProvider>
-          </RewardsProvider>
+          <VideoCallProvider>
+            <RewardsProvider>
+              <SubmissionModalProvider>
+                <AppContent />
+              </SubmissionModalProvider>
+            </RewardsProvider>
+          </VideoCallProvider>
         </SocketProvider>
       </BadgeProvider>
     </Provider>

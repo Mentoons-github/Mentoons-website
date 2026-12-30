@@ -98,7 +98,7 @@ const HeroSectionPodcast = () => {
 
         <div className="relative pt-4">
           <img
-            src="/assets/images/podcast-hero.png"
+            src="/assets/images/podcast-hero.avif"
             alt="Podcast hero Image"
             className="object-cover w-full"
           />

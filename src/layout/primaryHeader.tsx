@@ -13,8 +13,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FaMessage } from "react-icons/fa6";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
-import axiosInstance from "@/api/axios";
-import PlatinumMembershipModal from "@/components/common/modal/platinumSubscriptionModal"
+
 const PrimaryHeader = () => {
   const { socket } = useSocket();
   const location = useLocation();
@@ -22,7 +21,6 @@ const PrimaryHeader = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const [unreadCount, setUnreadCount] = useState(0);
-  const [membershipModal, setMembershipModal] = useState(false);
 
   useEffect(() => {
     if (!socket) return;
@@ -41,25 +39,9 @@ const PrimaryHeader = () => {
     };
   }, [socket, dispatch]);
 
-  const handleMessageClick = async () => {
-    try {
-      const token = await getToken();
-      const res = await axiosInstance.get("/user/subscription-status", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      const { isValid, plan } = res.data.data;
-      const isPlatinum = plan.toLowerCase() === "platinum";
-
-      if (isValid && isPlatinum) {
-        setUnreadCount(0);
-        navigate("/chat");
-      } else {
-        setMembershipModal(true);
-      }
-    } catch (err) {
-      setMembershipModal(true);
-    }
+  const handleMessageClick = () => {
+    setUnreadCount(0);
+    navigate("/chat");
   };
 
   const adda = useMemo(
@@ -153,14 +135,6 @@ const PrimaryHeader = () => {
         </SignedIn>
         <AuthButton />
       </div>
-      <PlatinumMembershipModal
-        isOpen={membershipModal}
-        onClose={() => setMembershipModal(false)}
-        onNavigate={() => {
-          setMembershipModal(false);
-          navigate("/membership");
-        }}
-      />
     </div>
   );
 };

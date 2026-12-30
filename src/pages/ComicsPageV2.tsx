@@ -17,6 +17,7 @@ import { formatDateString } from "@/utils/formateDate";
 import { ModalMessage } from "@/utils/enum";
 import {
   FaBookOpen,
+  FaHeadphones,
   FaLightbulb,
   FaPenFancy,
   FaShoppingCart,
@@ -37,7 +38,7 @@ import {
 import { IoIosArrowBack, IoIosArrowForward } from "react-icons/io";
 import { MdClose } from "react-icons/md";
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { motion, useReducedMotion } from "framer-motion";
 import ComicHero from "@/components/comics/hero";
@@ -252,6 +253,24 @@ const matchesAgeFilter = (
   return filter === "6-12" ? min <= 12 : min >= 13 && min <= 19;
 };
 
+type MediaType = "comic" | "audio comic";
+
+const MEDIA_TABS: { key: MediaType; label: string; color: string }[] = [
+  { key: "comic", label: "Comics", color: "#ef4444" },
+  { key: "audio comic", label: "Audio Comics", color: "#8b5cf6" },
+];
+
+const mediaFromParam = (value: string | null): MediaType =>
+  value &&
+  value
+    .toLowerCase()
+    .replace(/[^a-z]/g, "")
+    .startsWith("audio")
+    ? "audio comic"
+    : "comic";
+
+const NAV_OFFSET = 100;
+
 /* ---------- Benefits of reading comics ---------- */
 const COMIC_BENEFITS = [
   {
@@ -286,13 +305,26 @@ const ComicsPageV2 = () => {
   const [ageFilter, setAgeFilter] = useState<AgeFilter>("all");
   const reduceMotion = useReducedMotion();
 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const selectedOption = mediaFromParam(searchParams.get("option"));
+
   const filteredProducts = useMemo(
     () =>
-      products.filter((c: ProductBase) =>
-        matchesAgeFilter(c.ageCategory, ageFilter),
+      products.filter(
+        (c: ProductBase) =>
+          c.type === selectedOption &&
+          matchesAgeFilter(c.ageCategory, ageFilter),
       ),
-    [products, ageFilter],
+    [products, ageFilter, selectedOption],
   );
+
+  const changeMedia = (media: MediaType) => {
+    if (media === selectedOption) return;
+    const next = new URLSearchParams(searchParams);
+    next.set("option", media);
+    setSearchParams(next, { replace: true, preventScrollReset: true });
+  };
 
   const { user } = useUser();
   const [isAtStart, setIsAtStart] = useState(true);
@@ -327,9 +359,6 @@ const ComicsPageV2 = () => {
   // same color-changing highlight word as the landing page
   const [colorIndex, setColorIndex] = useState(0);
 
-  const [searchParams] = useSearchParams();
-  const selectedOption = searchParams.get("option") || "comic";
-
   const membershipType = dbUser?.subscription.plan.toLowerCase() || "free";
 
   const trendingRef = useRef(null);
@@ -338,7 +367,18 @@ const ComicsPageV2 = () => {
   useEffect(() => {
     trendingCarouselRef.current?.scrollTo({ left: 0 });
     setIsAtStart(true);
-  }, [ageFilter]);
+  }, [ageFilter, selectedOption]);
+
+  useEffect(() => {
+    if (location.hash !== "#comics" || isFetchingProducts) return;
+    const timer = setTimeout(() => {
+      const el = document.getElementById("comics");
+      if (!el) return;
+      const y = el.getBoundingClientRect().top + window.scrollY - NAV_OFFSET;
+      window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [location.hash, location.search, isFetchingProducts]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -583,8 +623,44 @@ const ComicsPageV2 = () => {
         className="relative mx-auto mb-14 mt-12 w-[95%] text-black md:w-[90%] lg:mb-20"
       >
         <h2 className="cm-title mb-6 text-4xl md:text-6xl">
-          Trending <span style={{ color: highlight }}>Comics</span> For You!
+          Trending{" "}
+          <span style={{ color: highlight }}>
+            {selectedOption === "audio comic" ? "Audio Comics" : "Comics"}
+          </span>{" "}
+          For You!
         </h2>
+
+        <div
+          role="tablist"
+          aria-label="Comic format"
+          className="mb-6 flex flex-wrap items-center gap-3 md:gap-4"
+        >
+          {MEDIA_TABS.map((tab) => {
+            const active = selectedOption === tab.key;
+            const TabIcon = tab.key === "comic" ? FaBookOpen : FaHeadphones;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => changeMedia(tab.key)}
+                className="cm-btn cm-font flex items-center gap-2 px-6 py-2 text-xl uppercase md:text-2xl"
+                style={
+                  {
+                    ["--btn" as string]: active ? tab.color : "#9ca3af",
+                    ...(active
+                      ? { transform: "rotate(-2deg) scale(1.1)" }
+                      : {}),
+                  } as CSSProperties
+                }
+              >
+                <TabIcon className="h-5 w-5" aria-hidden="true" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
 
         {/* Age group filter */}
         <div className="mb-8 flex flex-wrap items-center gap-3 md:gap-4">
@@ -623,20 +699,22 @@ const ComicsPageV2 = () => {
           >
             {filteredProducts.length === 0 && (
               <motion.p
-                key={`empty-${ageFilter}`}
+                key={`empty-${selectedOption}-${ageFilter}`}
                 initial={reduceMotion ? false : { opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3 }}
                 className="cm-narration cm-text text-xl"
               >
-                No comics in this age group yet. Try another one!
+                {selectedOption === "audio comic"
+                  ? "No audio comics in this age group yet. Try another one!"
+                  : "No comics in this age group yet. Try another one!"}
               </motion.p>
             )}
             {filteredProducts.map((comic: ProductBase, index: number) => (
               <motion.div
                 // the age filter is part of the key, so cards re-mount and
                 // play the pop-in animation every time the age group changes
-                key={`${ageFilter}-${comic._id}`}
+                key={`${selectedOption}-${ageFilter}-${comic._id}`}
                 initial={
                   reduceMotion
                     ? false
@@ -661,6 +739,11 @@ const ComicsPageV2 = () => {
                       alt={comic.title}
                       className="h-full w-full object-cover"
                     />
+                    {comic.type === "audio comic" && (
+                      <span className="cm-icon absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-[#8b5cf6] text-white">
+                        <FaHeadphones className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                    )}
                     <div className="absolute bottom-3 left-3 flex gap-2">
                       <span
                         className="cm-chip cm-chip-font text-xs md:text-sm"

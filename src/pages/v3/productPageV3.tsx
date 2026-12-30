@@ -13,8 +13,6 @@ import ShopByCategory, {
   type CategoryFilter,
 } from "@/components/v3/products/shopByCategory";
 
-import LightSwitchIntro from "@/components/v3/products/lightSwitchIntro";
-
 const NAV_HEIGHT = 100;
 
 const COMIC_BTN =
@@ -32,6 +30,19 @@ const toggleInList = (list: string[], value: string) =>
 const ageFromParam = (age: string | null) =>
   age && age !== "all" ? [age] : [];
 
+const categoryFromParams = (params: URLSearchParams): CategoryFilter => {
+  const cat = params.get("cat");
+  const direct = cat ? CATEGORY_FILTERS.find((c) => c.id === cat) : undefined;
+  return (
+    direct ??
+    getCategoryFromParams(
+      params.get("productType"),
+      params.get("cardType"),
+      params.get("filter"),
+    )
+  );
+};
+
 const ProductPageV3 = () => {
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -44,25 +55,14 @@ const ProductPageV3 = () => {
     [],
   );
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>(() =>
-    getCategoryFromParams(
-      searchParams.get("productType"),
-      searchParams.get("cardType"),
-      searchParams.get("filter"),
-    ),
+    categoryFromParams(searchParams),
   );
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   useEffect(() => {
     setSelectedAgeCategories(ageFromParam(searchParams.get("category")));
-    setSelectedCategory(
-      getCategoryFromParams(
-        searchParams.get("productType"),
-        searchParams.get("cardType"),
-        searchParams.get("filter"),
-      ),
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.search]);
+    setSelectedCategory(categoryFromParams(searchParams));
+  }, [searchParams]);
 
   useEffect(() => {
     if (location.hash !== "#product") return;
@@ -88,8 +88,6 @@ const ProductPageV3 = () => {
     setSelectedCategory(CATEGORY_FILTERS[0]);
   };
 
-  
-
   const ageTabs = [{ value: "all", label: "All Ages" }, ...AGE_OPTIONS];
   const isAgeTabActive = (value: string) =>
     value === "all"
@@ -99,13 +97,11 @@ const ProductPageV3 = () => {
 
   return (
     <div style={HALFTONE_BG}>
-      <LightSwitchIntro oncePerSession />
-
       <div className="relative overflow-hidden">
         <img
           src="/assets/LandingPage/psyco.png"
           alt="Carefully crafted by psychologists"
-          className="absolute -top-3 -right-4 z-20 pointer-events-none object-contain w-28 h-28 sm:w-44 sm:h-44 lg:w-56 lg:h-56"
+          className="absolute top-0 right-0 z-20 pointer-events-none object-contain w-16 h-16 sm:w-28 sm:h-28 lg:w-36 lg:h-36"
         />
         <ProductBanner />
       </div>
@@ -149,8 +145,7 @@ const ProductPageV3 = () => {
         </section>
 
         <div className="mt-8 flex flex-col items-start gap-6 lg:mt-10 lg:flex-row">
-          {/* Filters: collapsible on small screens, sidebar on lg+ */}
-          <div className="w-full lg:w-1/5">
+          <div className="w-full lg:w-64 lg:shrink-0">
             <button
               type="button"
               onClick={() => setFiltersOpen((o) => !o)}
@@ -209,7 +204,7 @@ const ProductPageV3 = () => {
             </div>
           </div>
 
-          <div className="min-w-0 flex-1">
+          <div className="w-full min-w-0 flex-1">
             <ProductSectionsV3
               selectedAgeCategories={selectedAgeCategories}
               selectedCategory={selectedCategory}

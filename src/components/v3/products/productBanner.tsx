@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@clerk/clerk-react";
 import LoginModal from "@/components/common/modal/loginModal";
@@ -7,6 +7,8 @@ import { api } from "@/api/axiosInstance/axiosInstance";
 
 const ORDER_SUMMARY_PATH = "/order-summary";
 const COMBO_API_PATH = "/combo";
+const AUTOPLAY_MS = 5000;
+const SWIPE_THRESHOLD_PX = 50;
 
 type ComboKey = "explorer" | "trailblazer";
 
@@ -29,9 +31,15 @@ type BaseSlide = {
 type HeroSlide = BaseSlide & {
   type: "hero";
   bg: string;
+  tag: string;
+  cta?: string;
+  to?: string;
   title: ReactNode;
   description: string;
   image: string;
+  /** "cutout" = transparent artwork that sits on the gradient.
+   *  "poster" = a rectangular poster, shown as a framed, tilted card. */
+  imageStyle: "cutout" | "poster";
 };
 type ComboSlide = BaseSlide & {
   type: "combo";
@@ -47,18 +55,40 @@ const slides: Slide[] = [
   {
     id: 0,
     type: "hero",
-    bg: "bg-[#F5F5F4]",
+    bg: "bg-gradient-to-br from-[#FFF9E8] via-[#FFEDB5] to-[#FFD27D]",
+    tag: "The Mentoons Store",
+    cta: "Shop now",
+    to: "#product",
     title: (
       <>
         Products for
         <br />
-        brighter tomorrows
+        <span className="font-comic text-[#f26a1b]">brighter tomorrows</span>
       </>
     ),
     description:
       "Books, cards, journals and activities that spark conversations, creativity and confidence in children.",
-    image: "/assets/v3/products/productBanner.png",
+    image: "/assets/v3/products/productBanner.avif",
+    imageStyle: "cutout",
     alt: "Two children reading books labelled Read, Create, Connect and Grow",
+  },
+  {
+    id: 3,
+    type: "hero",
+    bg: "bg-gradient-to-br from-[#FFF8F0] via-[#FFE3D0] to-[#FFC2A1]",
+    tag: "Create · Paint · Explore",
+    title: (
+      <>
+        Art Discovery
+        <br />
+        <span className="font-comic text-[#e63b2e]">Kit</span>
+      </>
+    ),
+    description:
+      "Hands-on art fun that helps children imagine, make and express themselves.",
+    image: "/assets/v3/workshops/Art%20Discovery%20Kit%201.avif",
+    imageStyle: "poster",
+    alt: "Art Discovery Kit",
   },
   {
     id: 1,
@@ -66,8 +96,8 @@ const slides: Slide[] = [
     comboKey: "explorer",
     tag: "Gen Alpha · Ages 6-12",
     title: "Explorer Combo",
-    banner: "/assets/v3/products/gen-alpha.png",
-    image: "/assets/v3/products/gen-alpha.png",
+    banner: "/assets/v3/products/gen-alpha.avif",
+    image: "/assets/v3/products/gen-alpha.avif",
     alt: "Explorer Combo with conversation cards, colouring book and journal",
   },
   {
@@ -76,30 +106,47 @@ const slides: Slide[] = [
     comboKey: "trailblazer",
     tag: "Gen Z · Ages 13-19",
     title: "Trailblazer Combo",
-    banner: "/assets/v3/products/genz.png",
-    image: "/assets/v3/products/genz.png",
+    banner: "/assets/v3/products/genz.avif",
+    image: "/assets/v3/products/genz.avif",
     alt: "Trailblazer Combo with conversation cards, reflection journal and activity book",
   },
 ];
+
+const arrowBtn =
+  "absolute top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border-2 border-gray-900 bg-white text-gray-900 shadow-[2px_2px_0_0_#111827] transition hover:bg-gray-900 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900 sm:h-10 sm:w-10";
 
 const ProductBanner = () => {
   const navigate = useNavigate();
   const { isSignedIn } = useAuth();
   const [current, setCurrent] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
   const [combos, setCombos] = useState<Record<string, ComboData>>({});
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [activeComboKey, setActiveComboKey] = useState<ComboKey | null>(null);
+  const touchStartX = useRef<number | null>(null);
 
   const total = slides.length;
   const next = () => setCurrent((p) => (p + 1) % total);
   const prev = () => setCurrent((p) => (p - 1 + total) % total);
 
+  // Respect the OS "reduce motion" setting: no autoplay, no sliding.
   useEffect(() => {
-    if (paused || activeComboKey) return;
-    const timer = setInterval(() => setCurrent((p) => (p + 1) % total), 4500);
-    return () => clearInterval(timer);
-  }, [paused, activeComboKey, total]);
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReducedMotion(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  // setTimeout (not setInterval) with `current` as a dependency, so a manual
+  // click/swipe restarts the countdown instead of advancing a moment later.
+  useEffect(() => {
+    if (paused || activeComboKey || reducedMotion) return;
+    const timer = setTimeout(next, AUTOPLAY_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current, paused, activeComboKey, reducedMotion, total]);
 
   useEffect(() => {
     let active = true;
@@ -138,38 +185,107 @@ const ProductBanner = () => {
     navigate(`${ORDER_SUMMARY_PATH}?combo=${key}`);
   };
 
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null) return;
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(dx) < SWIPE_THRESHOLD_PX) return;
+    if (dx < 0) next();
+    else prev();
+  };
+
   return (
-    <section className="w-full bg-[#F5F5F4] px-10 py-10">
+    <section
+      className="w-full bg-[#F5F5F4] px-4 py-6 sm:px-10 sm:py-10"
+      aria-roledescription="carousel"
+      aria-label="Featured products"
+    >
       <div
-        className="relative mx-auto aspect-[1334/356] w-full max-w-[1334px] overflow-hidden rounded-3xl border-2 border-gray-900 shadow-[6px_6px_0_0_#111827]"
+        className="relative mx-auto aspect-[16/9] w-full max-w-[1334px] overflow-hidden rounded-3xl border-2 border-gray-900 shadow-[6px_6px_0_0_#111827] sm:aspect-[1334/400] lg:aspect-[1334/460]"
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
+        onFocusCapture={() => setPaused(true)}
+        onBlurCapture={() => setPaused(false)}
+        onTouchStart={(e) => {
+          touchStartX.current = e.touches[0].clientX;
+        }}
+        onTouchEnd={handleTouchEnd}
       >
         <div
-          className="flex h-full transition-transform duration-500 ease-in-out"
+          className={`flex h-full ${
+            reducedMotion ? "" : "transition-transform duration-500 ease-in-out"
+          }`}
           style={{ transform: `translateX(-${current * 100}%)` }}
+          aria-live={paused ? "polite" : "off"}
         >
-          {slides.map((slide) => {
+          {slides.map((slide, index) => {
+            const isActive = index === current;
+
             if (slide.type === "hero") {
+              const isPoster = slide.imageStyle === "poster";
               return (
                 <div
                   key={slide.id}
-                  className={`flex h-full w-full shrink-0 items-stretch ${slide.bg}`}
+                  role="group"
+                  aria-roledescription="slide"
+                  aria-label={`${index + 1} of ${total}`}
+                  aria-hidden={!isActive}
+                  className={`relative flex h-full w-full shrink-0 items-stretch ${slide.bg}`}
                 >
-                  <div className="flex w-1/2 flex-col justify-center gap-2 pl-14 pr-4 md:gap-4 md:pl-20">
-                    <h1 className="text-lg font-bold leading-tight tracking-tight text-gray-900 sm:text-2xl md:text-4xl lg:text-5xl">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -left-[8%] -top-[45%] aspect-square w-[38%] rounded-full bg-white/60 blur-3xl"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -bottom-[65%] right-[4%] aspect-square w-[48%] rounded-full bg-white/50 blur-3xl"
+                  />
+
+                  {/* Text column */}
+                  <div className="relative flex w-1/2 flex-col items-start justify-center gap-1.5 pl-12 pr-2 sm:gap-2 md:pl-20 lg:gap-4">
+                    <span className="font-comic hidden -rotate-2 select-none rounded-full border-2 border-gray-900 bg-white px-3 py-0.5 text-xs tracking-wide text-gray-900 shadow-[2px_2px_0_0_#111827] md:inline-block lg:text-sm">
+                      {slide.tag}
+                    </span>
+                    <h1 className="font-comic text-lg leading-[1.05] tracking-wide text-gray-900 sm:text-2xl md:text-3xl lg:text-5xl">
                       {slide.title}
                     </h1>
-                    <p className="max-w-xl text-xs leading-relaxed text-gray-600 sm:text-sm md:text-base lg:text-lg">
+                    <p className="hidden max-w-md text-sm font-medium leading-relaxed text-gray-700 md:block lg:text-base">
                       {slide.description}
                     </p>
+                    {slide.cta && slide.to && (
+                      <button
+                        type="button"
+                        tabIndex={isActive ? 0 : -1}
+                        onClick={() => {
+                          if (slide.to!.startsWith("#")) {
+                            document
+                              .getElementById(slide.to!.slice(1))
+                              ?.scrollIntoView({
+                                behavior: reducedMotion ? "auto" : "smooth",
+                              });
+                          } else {
+                            navigate(slide.to!);
+                          }
+                        }}
+                        className="font-comic mt-1 rounded-full border-2 border-gray-900 bg-[#ff9800] px-4 py-1 text-xs tracking-wide text-white shadow-[3px_3px_0_0_#111827] transition hover:bg-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900 active:translate-x-[3px] active:translate-y-[3px] active:shadow-none sm:px-5 sm:py-1.5 sm:text-base lg:text-lg"
+                      >
+                        {slide.cta} →
+                      </button>
+                    )}
                   </div>
-                  <div className="relative w-1/2">
+
+                  {/* Image column: centred, never touches the arrows */}
+                  <div className="relative flex w-1/2 items-center justify-center py-2 pr-10 sm:pr-14 lg:pr-16">
                     <img
                       src={slide.image}
                       alt={slide.alt}
-                      className="absolute inset-0 h-full w-full object-contain object-right"
-                      loading="eager"
+                      loading={slide.id === 0 ? "eager" : "lazy"}
+                      draggable={false}
+                      className={
+                        isPoster
+                          ? "max-h-full w-auto rotate-2 rounded-xl border-2 border-gray-900 shadow-[4px_4px_0_0_#111827]"
+                          : "h-full w-full object-contain object-center mix-blend-multiply"
+                      }
                     />
                   </div>
                 </div>
@@ -183,7 +299,8 @@ const ProductBanner = () => {
               <div
                 key={slide.id}
                 role={clickable ? "button" : "img"}
-                tabIndex={clickable ? 0 : -1}
+                aria-hidden={!isActive}
+                tabIndex={clickable && isActive ? 0 : -1}
                 aria-label={
                   clickable ? `${slide.alt}. Click to view combo` : slide.alt
                 }
@@ -194,16 +311,18 @@ const ProductBanner = () => {
                     handleShopCombo(combo);
                   }
                 }}
-                className={`h-full w-full shrink-0 ${
+                className={`relative h-full w-full shrink-0 focus-visible:outline focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-gray-900 ${
                   clickable ? "cursor-pointer" : ""
                 }`}
-                style={{
-                  backgroundImage: `url(${slide.banner})`,
-                  backgroundSize: "cover",
-                  backgroundPosition: "center",
-                  backgroundRepeat: "no-repeat",
-                }}
-              />
+              >
+                <img
+                  src={slide.banner}
+                  alt=""
+                  loading="lazy"
+                  draggable={false}
+                  className="h-full w-full object-cover object-center"
+                />
+              </div>
             );
           })}
         </div>
@@ -212,7 +331,7 @@ const ProductBanner = () => {
           type="button"
           onClick={prev}
           aria-label="Previous slide"
-          className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border-2 border-gray-900 bg-white text-gray-900 transition hover:bg-gray-900 hover:text-white"
+          className={`${arrowBtn} left-2 sm:left-3`}
         >
           <svg
             width="18"
@@ -223,6 +342,7 @@ const ProductBanner = () => {
             strokeWidth="3"
             strokeLinecap="round"
             strokeLinejoin="round"
+            aria-hidden="true"
           >
             <polyline points="15 18 9 12 15 6" />
           </svg>
@@ -231,7 +351,7 @@ const ProductBanner = () => {
           type="button"
           onClick={next}
           aria-label="Next slide"
-          className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border-2 border-gray-900 bg-white text-gray-900 transition hover:bg-gray-900 hover:text-white"
+          className={`${arrowBtn} right-2 sm:right-3`}
         >
           <svg
             width="18"
@@ -242,21 +362,30 @@ const ProductBanner = () => {
             strokeWidth="3"
             strokeLinecap="round"
             strokeLinejoin="round"
+            aria-hidden="true"
           >
             <polyline points="9 18 15 12 9 6" />
           </svg>
         </button>
-        <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2">
+
+        <div className="absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 gap-1 sm:bottom-3">
           {slides.map((slide, index) => (
             <button
               key={slide.id}
               type="button"
               onClick={() => setCurrent(index)}
               aria-label={`Go to slide ${index + 1}`}
-              className={`h-2.5 rounded-full border border-gray-900 transition-all ${
-                index === current ? "w-8 bg-gray-900" : "w-2.5 bg-white"
-              }`}
-            />
+              aria-current={index === current}
+              className="group p-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gray-900"
+            >
+              <span
+                className={`block h-2.5 rounded-full border border-gray-900 transition-all ${
+                  index === current
+                    ? "w-8 bg-gray-900"
+                    : "w-2.5 bg-white group-hover:bg-gray-300"
+                }`}
+              />
+            </button>
           ))}
         </div>
       </div>

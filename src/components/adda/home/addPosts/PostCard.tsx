@@ -4,7 +4,7 @@ import { RewardEventType } from "@/types/rewards";
 import { triggerReward } from "@/utils/rewardMiddleware";
 import { useAuth, useUser } from "@clerk/clerk-react";
 import axios from "axios";
-import { motion } from "framer-motion";
+import { animate, motion, useMotionValue } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { BiComment } from "react-icons/bi";
 import { BsThreeDots } from "react-icons/bs";
@@ -67,16 +67,31 @@ interface PostCardProps {
   onUserBlocked?: (userId: string) => void;
 }
 
-interface Comment {
-  _id: number;
-  user: {
-    _id: string;
-    email: string;
-    name: string;
-    picture: string;
-  };
-  content: string;
+interface CommentUser {
+  _id: string;
+  email: string;
+  name: string;
+  picture: string;
 }
+
+export interface Comment {
+  _id: string;
+  user: CommentUser;
+  content: string;
+  createdAt?: string;
+  parentComment?: string | null;
+  replies?: Comment[];
+}
+
+interface ReplyTarget {
+  commentId: string; // the comment whose "Reply" was clicked (input shows under it)
+  parentId: string; // the comment the new reply will be attached to
+  name: string; // who we are replying to (shown in the placeholder)
+}
+
+// Levels of replies allowed under a top-level comment
+// (comment -> reply -> reply -> reply). Keep in sync with the backend.
+const MAX_REPLY_DEPTH = 3;
 
 const formatDate = (dateString: string | Date) => {
   const date = new Date(dateString);
@@ -88,6 +103,49 @@ const formatDate = (dateString: string | Date) => {
     minute: "2-digit",
   });
 };
+
+const timeAgo = (dateString?: string) => {
+  if (!dateString) return "";
+  const seconds = Math.floor(
+    (Date.now() - new Date(dateString).getTime()) / 1000,
+  );
+  if (seconds < 60) return "just now";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d`;
+  return new Date(dateString).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+};
+
+// total = top-level comments + every reply at every level
+const countAllComments = (list: Comment[]): number =>
+  (Array.isArray(list) ? list : []).reduce(
+    (total, c) => total + 1 + countAllComments(c.replies || []),
+    0,
+  );
+
+// add a reply under `parentId`, wherever that comment sits in the tree
+const addReplyToTree = (
+  list: Comment[],
+  parentId: string,
+  reply: Comment,
+): Comment[] =>
+  list.map((c) =>
+    c._id === parentId
+      ? { ...c, replies: [...(c.replies || []), reply] }
+      : { ...c, replies: addReplyToTree(c.replies || [], parentId, reply) },
+  );
+
+// remove a comment (used to roll back an optimistic reply)
+const removeFromTree = (list: Comment[], id: string): Comment[] =>
+  list
+    .filter((c) => c._id !== id)
+    .map((c) => ({ ...c, replies: removeFromTree(c.replies || [], id) }));
 
 const PostCard = ({ post, onDelete, onUserBlocked }: PostCardProps) => {
   const { isSignedIn } = useUser();
@@ -104,6 +162,30 @@ const PostCard = ({ post, onDelete, onUserBlocked }: PostCardProps) => {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [reactionUpdateKey, setReactionUpdateKey] = useState(0);
   const [userId, setUserId] = useState<string>("");
+
+  /* ---------- replies state ---------- */
+  const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
+  const [replyText, setReplyText] = useState("");
+  const [expandedReplies, setExpandedReplies] = useState<
+    Record<string, boolean>
+  >({});
+  const replyInputRef = useRef<HTMLInputElement>(null);
+
+  /* ---------- comments scroll box (click & drag) ---------- */
+  const commentsScrollRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef({ active: false, startY: 0, startScrollTop: 0 });
+  const [isDraggingComments, setIsDraggingComments] = useState(false);
+  // elastic "give" (px) applied to the comments while dragging past an end
+  const overscrollY = useMotionValue(0);
+  const wheelResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const springBack = () => {
+    animate(overscrollY, 0, {
+      type: "spring",
+      stiffness: 400,
+      damping: 28,
+    });
+  };
 
   const user = useUser();
   const { getToken } = useAuth();
@@ -150,6 +232,113 @@ const PostCard = ({ post, onDelete, onUserBlocked }: PostCardProps) => {
     };
   }, []);
 
+  /* Click & drag to scroll inside the comments box (mouse) */
+  const handleCommentsMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const target = e.target as HTMLElement;
+    // don't start dragging from interactive elements or the replies box
+    // (the replies box has its own scroll)
+    if (target.closest("button, a, input, textarea, .pc-replies-scroll"))
+      return;
+    const el = commentsScrollRef.current;
+    if (!el) return;
+
+    // stop text selection / native drag-and-drop, which can swallow "mouseup"
+    e.preventDefault();
+    window.getSelection()?.removeAllRanges();
+
+    dragRef.current = {
+      active: true,
+      startY: e.clientY,
+      startScrollTop: el.scrollTop,
+    };
+    setIsDraggingComments(true);
+  };
+
+  useEffect(() => {
+    if (!isDraggingComments) return;
+
+    const onMouseMove = (e: MouseEvent) => {
+      const el = commentsScrollRef.current;
+      if (!dragRef.current.active || !el) return;
+      // button already released (mouseup was missed) -> finish and spring back
+      if (e.buttons === 0) {
+        stopDragging();
+        return;
+      }
+      e.preventDefault();
+      const delta = e.clientY - dragRef.current.startY;
+      const desired = dragRef.current.startScrollTop - delta;
+      // browser clamps scrollTop between 0 and max, so it stops at top/bottom
+      el.scrollTop = desired;
+      // whatever the browser could not scroll becomes a small elastic pull
+      const extra = desired - el.scrollTop;
+      const pull = Math.max(-70, Math.min(70, -extra * 0.4));
+      overscrollY.set(pull);
+    };
+
+    function stopDragging() {
+      dragRef.current.active = false;
+      setIsDraggingComments(false);
+      springBack(); // returns to its original position
+    }
+
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", stopDragging);
+    window.addEventListener("blur", stopDragging);
+    document.addEventListener("mouseleave", stopDragging);
+    document.addEventListener("dragstart", stopDragging);
+    return () => {
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", stopDragging);
+      window.removeEventListener("blur", stopDragging);
+      document.removeEventListener("mouseleave", stopDragging);
+      document.removeEventListener("dragstart", stopDragging);
+    };
+  }, [isDraggingComments]);
+
+  // never leave the comments offset when the box closes or the card unmounts
+  useEffect(() => {
+    if (!showComments) overscrollY.set(0);
+    return () => overscrollY.set(0);
+  }, [showComments]);
+
+  /* Wheel: keep scrolling inside the box and give a little bounce at the ends */
+  useEffect(() => {
+    const el = commentsScrollRef.current;
+    if (!showComments || !el) return;
+
+    const onWheel = (e: WheelEvent) => {
+      // the replies box scrolls on its own; let it handle the wheel
+      const replyBox = (e.target as HTMLElement).closest(
+        ".pc-replies-scroll",
+      ) as HTMLElement | null;
+      if (replyBox && replyBox.scrollHeight > replyBox.clientHeight + 1) {
+        return;
+      }
+
+      const canScroll = el.scrollHeight > el.clientHeight + 1;
+      if (!canScroll) return; // nothing to scroll: let the page scroll normally
+
+      const atTop = el.scrollTop <= 0;
+      const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
+
+      if ((e.deltaY < 0 && atTop) || (e.deltaY > 0 && atBottom)) {
+        e.preventDefault(); // don't move the page behind
+        const next = overscrollY.get() - e.deltaY * 0.15;
+        overscrollY.set(Math.max(-40, Math.min(40, next)));
+        if (wheelResetTimer.current) clearTimeout(wheelResetTimer.current);
+        wheelResetTimer.current = setTimeout(springBack, 120);
+      }
+    };
+
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      if (wheelResetTimer.current) clearTimeout(wheelResetTimer.current);
+    };
+  }, [showComments]);
+
   const handleDeletePost = async () => {
     if (onDelete) {
       onDelete(post._id);
@@ -181,6 +370,25 @@ const PostCard = ({ post, onDelete, onUserBlocked }: PostCardProps) => {
     console.log("first");
   };
 
+  /* ---------- fetch comments (with nested replies) from the server ---------- */
+  const refreshComments = async () => {
+    const token = await getToken();
+    const response = await axios.get(
+      `${import.meta.env.VITE_PROD_URL}/comments/post/${post._id}?limit=100`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    const list: Comment[] = response.data.data || [];
+    setComments(list);
+    setCommentCount(countAllComments(list));
+  };
+
+  const buildLocalUser = (): CommentUser => ({
+    _id: user?.user?.id || "",
+    name: user?.user?.fullName || "",
+    picture: user?.user?.imageUrl || "",
+    email: user?.user?.emailAddresses[0]?.emailAddress || "",
+  });
+
   const handleCommentSubmit = async () => {
     if (!isSignedIn) {
       openAuthModal("sign-in");
@@ -188,25 +396,14 @@ const PostCard = ({ post, onDelete, onUserBlocked }: PostCardProps) => {
     }
     if (newComment.trim() === "") return;
 
-    const tempId = Date.now();
-    const newCommentObj = {
+    const tempId = `temp-${Date.now()}`;
+    const newCommentObj: Comment = {
       _id: tempId,
       content: newComment,
-      user: {
-        _id: user?.user?.id || "",
-        name: user?.user?.fullName || "",
-        picture: user?.user?.imageUrl || "",
-        email: user?.user?.emailAddresses[0]?.emailAddress || "",
-      },
-      post: post._id,
-      media: [],
-      likes: [],
-      replies: [],
+      user: buildLocalUser(),
       parentComment: null,
-      mentions: [],
-      isEdited: false,
+      replies: [],
       createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
     };
 
     try {
@@ -216,6 +413,9 @@ const PostCard = ({ post, onDelete, onUserBlocked }: PostCardProps) => {
       ]);
       setCommentCount((prev) => prev + 1);
       setNewComment("");
+
+      // bring the newest comment into view
+      commentsScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
 
       const token = await getToken();
       const response = await axios.post(
@@ -233,26 +433,101 @@ const PostCard = ({ post, onDelete, onUserBlocked }: PostCardProps) => {
       );
 
       if (response.data && response.data.data) {
-        const serverComment = await axios.get(
-          `${import.meta.env.VITE_PROD_URL}/comments/post/${post._id}`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          },
-        );
-        setComments(serverComment.data.data);
-        setCommentCount(serverComment.data.data?.length);
-
+        await refreshComments();
         triggerReward(RewardEventType.COMMENT_POST, post._id);
       }
     } catch (error) {
       console.error("Error adding comment:", error);
       toast.error("Failed to add comment. Please try again.");
 
-      setComments((prevComments) =>
-        prevComments.filter((comment) => comment._id !== tempId),
+      setComments((prevComments) => removeFromTree(prevComments, tempId));
+      setCommentCount((prev) => prev - 1);
+    }
+  };
+
+  /* ---------- replies ---------- */
+  // depth: 0 = top-level comment, 1..MAX_REPLY_DEPTH = replies.
+  // Below the max depth the reply nests under the clicked comment. At the max
+  // depth it is attached to that comment's parent (same level) with an @mention.
+  const openReplyBox = (
+    comment: Comment,
+    parentOfComment: string,
+    depth: number,
+  ) => {
+    if (!isSignedIn) {
+      openAuthModal("sign-in");
+      return;
+    }
+    const name = comment.user?.name || "";
+    const canNest = depth < MAX_REPLY_DEPTH;
+    const parentId = canNest ? comment._id : parentOfComment;
+
+    setReplyTarget({ commentId: comment._id, parentId, name });
+    setReplyText(canNest ? "" : `@${name} `);
+    setExpandedReplies((prev) => ({ ...prev, [parentId]: true }));
+    setTimeout(() => replyInputRef.current?.focus(), 50);
+  };
+
+  const closeReplyBox = () => {
+    setReplyTarget(null);
+    setReplyText("");
+  };
+
+  const toggleReplies = (commentId: string) => {
+    setExpandedReplies((prev) => ({ ...prev, [commentId]: !prev[commentId] }));
+  };
+
+  const handleReplySubmit = async () => {
+    if (!isSignedIn) {
+      openAuthModal("sign-in");
+      return;
+    }
+    if (!replyTarget || replyText.trim() === "") return;
+
+    const { parentId } = replyTarget;
+    const content = replyText;
+    const tempId = `temp-reply-${Date.now()}`;
+    const tempReply: Comment = {
+      _id: tempId,
+      content,
+      user: buildLocalUser(),
+      parentComment: parentId,
+      replies: [],
+      createdAt: new Date().toISOString(),
+    };
+
+    // optimistic: show it under its parent right away
+    setComments((prev) => addReplyToTree(prev, parentId, tempReply));
+    setCommentCount((prev) => prev + 1);
+    setExpandedReplies((prev) => ({ ...prev, [parentId]: true }));
+    closeReplyBox();
+
+    try {
+      const token = await getToken();
+      const response = await axios.post(
+        `${import.meta.env.VITE_PROD_URL}/comments`,
+        {
+          postId: post._id,
+          content,
+          parentCommentId: parentId,
+        },
+        {
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+        },
       );
+
+      if (response.data && response.data.data) {
+        await refreshComments();
+        triggerReward(RewardEventType.COMMENT_POST, post._id);
+      }
+    } catch (error) {
+      console.error("Error adding reply:", error);
+      toast.error("Failed to add reply. Please try again.");
+
+      setComments((prev) => removeFromTree(prev, tempId));
       setCommentCount((prev) => prev - 1);
     }
   };
@@ -261,6 +536,15 @@ const PostCard = ({ post, onDelete, onUserBlocked }: PostCardProps) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleCommentSubmit();
+    }
+  };
+
+  const handleReplyKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleReplySubmit();
+    } else if (e.key === "Escape") {
+      closeReplyBox();
     }
   };
 
@@ -336,13 +620,11 @@ const PostCard = ({ post, onDelete, onUserBlocked }: PostCardProps) => {
     };
 
     const getComments = async () => {
-      const token = await getToken();
-      const response = await axios.get(
-        `${import.meta.env.VITE_PROD_URL}/comments/post/${post._id}`,
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
-      setComments(response.data.data);
-      setCommentCount(response.data.data.length);
+      try {
+        await refreshComments();
+      } catch (error) {
+        console.error("Error fetching comments:", error);
+      }
     };
     getComments();
     checkSavedPost();
@@ -351,6 +633,130 @@ const PostCard = ({ post, onDelete, onUserBlocked }: PostCardProps) => {
   const handleReactionUpdate = (counts: Record<string, number>) => {
     setReactionUpdateKey((prev) => prev + 1);
     console.log("Reaction update counts:", counts);
+  };
+
+  /* ---------- one comment / reply bubble ---------- */
+  const renderBubble = (comment: Comment, depth: number, parentId: string) => (
+    <div
+      className={`pc-bubble pc-slam flex items-start w-full gap-3 ${
+        depth > 0 ? "p-2" : "p-3"
+      }`}
+    >
+      <img
+        src={comment.user?.picture}
+        alt="profile-picture"
+        draggable={false}
+        className={`pc-bubble-img object-cover shrink-0 ${
+          depth > 0 ? "w-8 h-8" : "w-10 h-10"
+        }`}
+      />
+      <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
+        <span className="pc-font text-black truncate">
+          {comment.user?.name}
+        </span>
+        <p className="w-full text-gray-700 break-words text-sm">
+          {comment.content}
+        </p>
+        <div className="flex items-center gap-3 mt-1">
+          {comment.createdAt && (
+            <span className="pc-chip-font text-[11px] text-gray-500">
+              {timeAgo(comment.createdAt)}
+            </span>
+          )}
+          <button
+            type="button"
+            className="pc-reply-btn pc-chip-font text-xs cursor-pointer"
+            onClick={() => openReplyBox(comment, parentId, depth)}
+          >
+            Reply
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  /* ---------- a comment + its replies (recursive, up to MAX_REPLY_DEPTH) ---------- */
+  const renderComment = (comment: Comment, depth: number, parentId: string) => {
+    const replies = comment.replies || [];
+    const isExpanded = !!expandedReplies[comment._id];
+    const isReplyingHere = replyTarget?.commentId === comment._id;
+    const showReplyList = isExpanded && replies.length > 0;
+
+    const replyNodes = replies.map((reply) =>
+      renderComment(reply, depth + 1, comment._id),
+    );
+
+    return (
+      <div key={comment._id} className="flex flex-col gap-2">
+        {/* the comment itself always stays visible */}
+        {renderBubble(comment, depth, parentId)}
+
+        {/* "View N replies" toggle */}
+        {replies.length > 0 && (
+          <button
+            type="button"
+            className={`pc-view-replies pc-chip-font self-start text-xs cursor-pointer ${
+              depth === 0 ? "ml-7" : "ml-4"
+            }`}
+            onClick={() => toggleReplies(comment._id)}
+          >
+            {isExpanded
+              ? "Hide replies"
+              : `View ${replies.length} ${
+                  replies.length === 1 ? "reply" : "replies"
+                }`}
+          </button>
+        )}
+
+        {/* replies + reply input live under their parent comment */}
+        {(showReplyList || isReplyingHere) && (
+          <div
+            className={`flex flex-col gap-2 ${
+              depth === 0 ? "pc-replies" : "pc-replies-nested"
+            }`}
+          >
+            {showReplyList &&
+              (depth === 0 ? (
+                // only the first level is its own scroll box; deeper levels
+                // expand inline inside it so scroll areas never stack
+                <div className="pc-replies-scroll">
+                  <div className="flex flex-col gap-2 w-full">{replyNodes}</div>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2 w-full">{replyNodes}</div>
+              ))}
+
+            {isReplyingHere && (
+              <div className="flex items-center w-full gap-2 pb-1">
+                <input
+                  ref={replyInputRef}
+                  type="text"
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  onKeyDown={handleReplyKeyDown}
+                  className="pc-input pc-font flex-1 min-w-0 px-3 py-1.5 text-sm"
+                  placeholder={`Reply to ${replyTarget?.name}...`}
+                />
+                <button
+                  type="button"
+                  onClick={handleReplySubmit}
+                  className="pc-cta pc-font px-3 py-1 text-sm uppercase shrink-0 cursor-pointer"
+                >
+                  Reply
+                </button>
+                <button
+                  type="button"
+                  onClick={closeReplyBox}
+                  className="pc-reply-btn pc-chip-font text-xs shrink-0 cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -453,6 +859,84 @@ const PostCard = ({ post, onDelete, onUserBlocked }: PostCardProps) => {
           box-shadow: 4px 4px 0 #000;
           border-radius: 12px;
         }
+
+        /* ---- Facebook-style scrollable comments list ---- */
+        .pc-scroll {
+          max-height: 300px;
+          overflow-y: auto;            /* scrolls only inside this box */
+          overflow-x: hidden;          /* nothing spills outside */
+          overscroll-behavior: contain;/* at top/bottom the page does NOT scroll */
+          -webkit-overflow-scrolling: touch;
+          touch-action: pan-y;
+          scrollbar-width: thin;
+          scrollbar-color: #f97316 transparent;
+          cursor: grab;
+        }
+        .pc-scroll.pc-scroll-dragging {
+          cursor: grabbing;
+          user-select: none;
+          -webkit-user-select: none;
+        }
+        .pc-scroll.pc-scroll-dragging * { cursor: grabbing; }
+        .pc-scroll::-webkit-scrollbar { width: 8px; }
+        .pc-scroll::-webkit-scrollbar-track { background: transparent; }
+        .pc-scroll::-webkit-scrollbar-thumb {
+          background: #f97316;
+          border: 2px solid #000;
+          border-radius: 999px;
+        }
+
+        /* ---- replies: sit under the main comment, scroll on their own ---- */
+        .pc-replies {
+          margin-left: 28px;
+          padding-left: 12px;
+          border-left: 3px dashed #000;
+        }
+        /* deeper levels: smaller indent so 3 levels still fit in the card */
+        .pc-replies-nested {
+          margin-left: 12px;
+          padding-left: 8px;
+          border-left: 3px dashed #000;
+        }
+        .pc-replies-scroll {
+          max-height: 170px;
+          overflow-y: auto;
+          overflow-x: hidden;
+          overscroll-behavior: contain;
+          -webkit-overflow-scrolling: touch;
+          touch-action: pan-y;
+          scrollbar-width: thin;
+          scrollbar-color: #f97316 transparent;
+          cursor: default;
+          padding: 2px 6px 6px 2px;
+        }
+        .pc-replies-scroll::-webkit-scrollbar { width: 6px; }
+        .pc-replies-scroll::-webkit-scrollbar-track { background: transparent; }
+        .pc-replies-scroll::-webkit-scrollbar-thumb {
+          background: #f97316;
+          border: 2px solid #000;
+          border-radius: 999px;
+        }
+        .pc-reply-btn {
+          color: #ea580c;
+          background: transparent;
+          border: 0;
+          padding: 0;
+          transition: transform 0.1s ease;
+        }
+        .pc-reply-btn:hover { text-decoration: underline; transform: scale(1.06); }
+        .pc-view-replies {
+          color: #000;
+          background: #fde047;
+          border: 2px solid #000;
+          box-shadow: 2px 2px 0 #000;
+          border-radius: 6px;
+          padding: 0 8px;
+          transform: rotate(-1deg) skewX(-6deg);
+          transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+        .pc-view-replies:hover { transform: rotate(-1deg) skewX(-6deg) translate(-1px, -1px); box-shadow: 3px 3px 0 #000; }
+
         .pc-title {
           background: #fde047;
           color: #000;
@@ -473,6 +957,8 @@ const PostCard = ({ post, onDelete, onUserBlocked }: PostCardProps) => {
           border: 3px solid #000;
           border-radius: 999px;
           box-shadow: 2px 2px 0 #000;
+          pointer-events: none;
+          -webkit-user-drag: none;
         }
 
         .pc-input {
@@ -665,37 +1151,35 @@ const PostCard = ({ post, onDelete, onUserBlocked }: PostCardProps) => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
             transition={{ duration: 0.3, ease: "easeOut" }}
-            className="pc-comments w-full p-4"
+            className="pc-comments w-full p-4 overflow-hidden"
           >
             <h3 className="pc-title pc-font text-xl mb-2">Comments</h3>
-            <div className="flex flex-col gap-3 w-full max-h-[300px] overflow-y-auto p-2">
-              {comments?.length > 0 ? (
-                comments.map((comment: Comment) => (
-                  <div
-                    key={comment._id}
-                    className="pc-bubble pc-slam flex items-start w-full gap-3 p-3"
-                  >
-                    <img
-                      src={comment.user.picture}
-                      alt="profile-picture"
-                      className="pc-bubble-img object-cover w-10 h-10 shrink-0"
-                    />
-                    <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
-                      <span className="pc-font text-black truncate">
-                        {comment.user.name}
-                      </span>
-                      <p className="w-full text-gray-700 break-words text-sm">
-                        {comment.content}
-                      </p>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <p className="pc-font text-center text-gray-600">
-                  No comments yet. Be the first!
-                </p>
-              )}
+
+            {/* Scrollable comments box: scroll with wheel / touch / click-and-drag */}
+            <div
+              ref={commentsScrollRef}
+              onMouseDown={handleCommentsMouseDown}
+              onDragStart={(e) => e.preventDefault()}
+              className={`pc-scroll w-full p-2 ${
+                isDraggingComments ? "pc-scroll-dragging" : ""
+              }`}
+            >
+              <motion.div
+                style={{ y: overscrollY }}
+                className="flex flex-col gap-3 w-full"
+              >
+                {comments?.length > 0 ? (
+                  comments.map((comment: Comment) =>
+                    renderComment(comment, 0, ""),
+                  )
+                ) : (
+                  <p className="pc-font text-center text-gray-600">
+                    No comments yet. Be the first!
+                  </p>
+                )}
+              </motion.div>
             </div>
+
             <div className="flex items-center w-full gap-3 pt-3">
               <input
                 type="text"

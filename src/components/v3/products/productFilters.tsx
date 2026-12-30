@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useSelector } from "react-redux";
 import { ChevronUp } from "lucide-react";
-import { RootState } from "@/redux/store";
-import { ProductBase } from "@/types/productTypes";
+import type { RootState } from "@/redux/store";
+import type { ProductBase } from "@/types/productTypes";
 import {
   ALL_CATEGORY_ID,
   CATEGORY_FILTERS,
@@ -14,30 +14,58 @@ export const AGE_OPTIONS = [
   { value: "13-16", label: "13 – 16 years" },
   { value: "17-19", label: "17 – 19 years" },
   { value: "20+", label: "20+ years" },
+  { value: "parents", label: "Parents" },
 ];
 
 export const PRICE_RANGES = [
   { id: "0-250", label: "₹0 – ₹250", min: 0, max: 250 },
-  { id: "251-500", label: "₹251 – ₹500", min: 251, max: 500 },
-  { id: "501-1000", label: "₹501 – ₹1,000", min: 501, max: 1000 },
-  { id: "1001+", label: "Above ₹1,000", min: 1001, max: Infinity },
+  { id: "251-500", label: "Over ₹250 – ₹500", min: 250, max: 500 },
+  { id: "501-1000", label: "Over ₹500 – ₹1,000", min: 500, max: 1000 },
+  { id: "1001+", label: "Above ₹1,000", min: 1000, max: Infinity },
 ];
 
 export const AVAILABILITY_OPTIONS = [
   { id: "in-stock", label: "In Stock" },
   { id: "preorder", label: "Preorder" },
-];
+  { id: "out-of-stock", label: "Out of Stock" },
+  { id: "unknown", label: "Availability Not Listed" },
+] as const;
+
+export type Availability = (typeof AVAILABILITY_OPTIONS)[number]["id"];
 
 export const getSellingPrice = (product: ProductBase): number =>
   product.offerPrice ?? product.price;
 
-type PreorderFields = { isPreorder?: boolean; preorder?: boolean };
+type StockFields = {
+  isPreorder?: boolean;
+  preorder?: boolean;
+  stockQuantity?: number;
+  inStock?: boolean;
+  isAvailable?: boolean;
+};
 
-export const getAvailability = (
-  product: ProductBase,
-): "in-stock" | "preorder" => {
-  const flags = product as unknown as PreorderFields;
-  return flags.isPreorder || flags.preorder ? "preorder" : "in-stock";
+export const getAvailability = (product: ProductBase): Availability => {
+  const flags = product as unknown as StockFields;
+  const details = (product.details ?? {}) as StockFields;
+  if (
+    flags.isPreorder ||
+    flags.preorder ||
+    details.isPreorder ||
+    details.preorder
+  )
+    return "preorder";
+  const stock = flags.stockQuantity ?? details.stockQuantity;
+  if (typeof stock === "number" && Number.isFinite(stock)) {
+    return stock > 0 ? "in-stock" : "out-of-stock";
+  }
+  const available =
+    flags.inStock ??
+    flags.isAvailable ??
+    details.inStock ??
+    details.isAvailable;
+  if (typeof available === "boolean")
+    return available ? "in-stock" : "out-of-stock";
+  return "unknown";
 };
 
 export const matchesPriceRanges = (
@@ -45,11 +73,11 @@ export const matchesPriceRanges = (
   selectedIds: string[],
 ): boolean => {
   if (selectedIds.length === 0) return true;
-  const price = Math.round(getSellingPrice(product));
+  const price = getSellingPrice(product);
   return PRICE_RANGES.some(
     (range) =>
       selectedIds.includes(range.id) &&
-      price >= range.min &&
+      (range.min === 0 ? price >= 0 : price > range.min) &&
       price <= range.max,
   );
 };
@@ -59,10 +87,9 @@ const FilterGroup = ({
   children,
 }: {
   title: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) => {
   const [open, setOpen] = useState(true);
-
   return (
     <div className="border-b-2 border-dashed border-gray-900/40 py-4 last:border-b-0">
       <button
@@ -73,9 +100,7 @@ const FilterGroup = ({
       >
         {title}
         <ChevronUp
-          className={`h-5 w-5 text-gray-900 transition-transform ${
-            open ? "" : "rotate-180"
-          }`}
+          className={`h-5 w-5 text-gray-900 transition-transform ${open ? "" : "rotate-180"}`}
           strokeWidth={3}
           aria-hidden="true"
         />
@@ -129,7 +154,6 @@ const ProductFilters = ({
   onToggleAvailability,
 }: ProductFiltersProps) => {
   const products = useSelector((state: RootState) => state.products.items);
-
   const availabilityCounts = products.reduce<Record<string, number>>(
     (acc, product) => {
       const key = getAvailability(product);
@@ -138,12 +162,6 @@ const ProductFilters = ({
     },
     {},
   );
-
-  const handleCategoryToggle = (category: CategoryFilter) => {
-    onSelectCategory(
-      category.id === selectedCategoryId ? CATEGORY_FILTERS[0] : category,
-    );
-  };
 
   return (
     <aside aria-label="Product filters" className="w-full">
@@ -154,12 +172,11 @@ const ProductFilters = ({
         <button
           type="button"
           onClick={onClearAll}
-          className="font-comic rounded-full border-2 border-gray-900 bg-[#FFD93D] px-3 py-0.5 text-base tracking-wide text-gray-900 shadow-[2px_2px_0_0_#111827] transition hover:bg-[#ff9800] hover:text-white active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+          className="font-comic rounded-full border-2 border-gray-900 bg-[#FFD93D] px-3 py-0.5 text-base text-gray-900 shadow-[2px_2px_0_0_#111827]"
         >
           Clear all
         </button>
       </div>
-
       <FilterGroup title="Age Group">
         {AGE_OPTIONS.map((age) => (
           <CheckboxRow
@@ -170,7 +187,6 @@ const ProductFilters = ({
           />
         ))}
       </FilterGroup>
-
       <FilterGroup title="Product Type">
         {CATEGORY_FILTERS.filter((c) => c.id !== ALL_CATEGORY_ID).map(
           (category) => (
@@ -178,12 +194,17 @@ const ProductFilters = ({
               key={category.id}
               label={category.label}
               checked={category.id === selectedCategoryId}
-              onChange={() => handleCategoryToggle(category)}
+              onChange={() =>
+                onSelectCategory(
+                  category.id === selectedCategoryId
+                    ? CATEGORY_FILTERS[0]
+                    : category,
+                )
+              }
             />
           ),
         )}
       </FilterGroup>
-
       <FilterGroup title="Price Range">
         {PRICE_RANGES.map((range) => (
           <CheckboxRow
@@ -194,7 +215,6 @@ const ProductFilters = ({
           />
         ))}
       </FilterGroup>
-
       <FilterGroup title="Availability">
         {AVAILABILITY_OPTIONS.map((option) => (
           <CheckboxRow

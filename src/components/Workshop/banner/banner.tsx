@@ -31,7 +31,6 @@ interface LineProps {
   delay?: number;
   color: string;
 }
-
 export const SLIDES: Slide[] = [
   {
     src: "/assets/workshopv2/new/hasyaras-04.png",
@@ -100,6 +99,23 @@ export const SLIDES: Slide[] = [
     tagBg: "#ff8a2a",
     tagColor: "#ffffff",
     decor: ["🎵", "🎤"],
+  },
+  {
+    src: "/assets/v3/workshops/comic.png",
+    alt: "Comic Making workshop",
+    name: "Comic Making",
+    blurb:
+      "Bring imagination to life! Kids design original characters, create exciting stories, draw comic panels and turn their ideas into their very own comic books.",
+    skills: ["Character Design", "Storyboarding", "Illustration"],
+    color: "#e6a117",
+    radius: "24px 40px 24px 40px",
+    tilt: 5,
+    pattern:
+      "radial-gradient(rgba(31,19,8,0.15) 2px, transparent 2.5px) 0 0 / 12px 12px",
+    tag: "POW! BAM!",
+    tagBg: "#e63b2e",
+    tagColor: "#ffffff",
+    decor: ["💥", "💬"],
   },
 ];
 

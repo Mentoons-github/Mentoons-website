@@ -14,3 +14,4 @@ export const fetchWorkshopPlans = async () => {
 };
 
 export const getAllWorkshops = () => axiosInstance.get(`/workshop/all`);
+
